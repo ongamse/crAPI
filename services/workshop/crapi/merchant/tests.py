@@ -180,6 +180,27 @@ class MerchantTestCase(TestCase):
         mock_get.assert_not_called()
 
     @override_settings(MECHANIC_API_ALLOWED_HOSTS=["www.google.com"])
+    def test_authorization_header_with_control_chars_rejected(self):
+        """
+        an Authorization header containing CR/LF must never be forwarded
+        to the mechanic api
+        :return: None
+        """
+        auth_headers = {
+            "HTTP_AUTHORIZATION": self.user_auth_headers["HTTP_AUTHORIZATION"]
+            + "\r\nX-Injected: 1"
+        }
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(res.status_code, 401)
+        mock_get.assert_not_called()
+
+    @override_settings(MECHANIC_API_ALLOWED_HOSTS=["www.google.com"])
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic

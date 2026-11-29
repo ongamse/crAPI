@@ -17,6 +17,7 @@ contains all the views related to Merchant
 """
 import ipaddress
 import logging
+import re
 import socket
 from urllib.parse import urlsplit
 
@@ -41,6 +42,9 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 logger = logging.getLogger()
 
 _ALLOWED_MECHANIC_API_SCHEMES = ("http", "https")
+# Only visible ASCII after "Bearer " so CR/LF or other control characters can
+# never be forwarded into the outbound Authorization header.
+_BEARER_AUTHORIZATION_RE = re.compile(r"Bearer [\x21-\x7e]+")
 _ALWAYS_BLOCKED_NETWORKS = (
     ipaddress.ip_network("169.254.0.0/16"),
     ipaddress.ip_network("fe80::/10"),
@@ -170,6 +174,19 @@ class ContactMechanicView(APIView):
                 {"message": url_error}, status=status.HTTP_400_BAD_REQUEST
             )
 
+        authorization = request.META.get("HTTP_AUTHORIZATION", "")
+        if not _BEARER_AUTHORIZATION_RE.fullmatch(authorization):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_401_UNAUTHORIZED,
+                messages.INVALID_TOKEN,
+            )
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -177,7 +194,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization},
                     verify=False,
                     allow_redirects=False,
                 )
