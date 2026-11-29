@@ -86,8 +86,10 @@ identity:
     keyStoreType: PKCS12
     # No keystore is shipped; mount one here or an ephemeral one is generated at start-up.
     keyStore: file:/app/certs/server.p12
-    keyStorePassword: passw0rd
-    keyPassword: passw0rd
+    # Optional. When empty, the identity container generates a random one for its ephemeral keystore.
+    # Set both (--set identity.config.keyStorePassword=...) when mounting your own keystore.
+    keyStorePassword: ""
+    keyPassword: ""
     keyAlias: identity
   deploymentLabels:
     app: crapi-identity
@@ -164,12 +166,12 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
-    # Demo seed account password (see identity TestUsers); the chatbot logs in as this seeded user.
-    apiPassword: Admin!123
+    # Optional: --set chatbot.config.apiPassword=... (password of the seeded apiUser account).
+    # When unset the chatbot uses its built-in default.
+    apiPassword: ""
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
     # type: "manual"

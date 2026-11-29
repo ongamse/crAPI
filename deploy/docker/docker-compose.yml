@@ -50,8 +50,9 @@ services:
       - TLS_KEYSTORE_TYPE=PKCS12
       # No keystore is shipped. Mount one at this path, or an ephemeral one is generated at start-up.
       - TLS_KEYSTORE=file:/app/certs/server.p12
-      - TLS_KEYSTORE_PASSWORD=passw0rd
-      - TLS_KEY_PASSWORD=passw0rd
+      # Optional. When empty and TLS is enabled, a random one is generated for the ephemeral keystore.
+      - TLS_KEYSTORE_PASSWORD=${TLS_KEYSTORE_PASSWORD:-}
+      - TLS_KEY_PASSWORD=${TLS_KEY_PASSWORD:-}
       - TLS_KEY_ALIAS=identity
     depends_on:
       postgresdb:
@@ -88,7 +89,7 @@ services:
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in .env or the environment}
       - MONGO_DB_NAME=crapi
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
@@ -128,7 +129,7 @@ services:
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in .env or the environment}
       - MONGO_DB_NAME=crapi
       - SECRET_KEY=crapi
       # Comma separated origins allowed cross-origin access (empty = same-origin only)
@@ -180,10 +181,11 @@ services:
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in .env or the environment}
       - MONGO_DB_NAME=crapi
       - API_USER=admin@example.com
-      - API_PASSWORD=Admin!123
+      # Passed through from the host environment only when set; otherwise the chatbot uses its built-in default.
+      - API_PASSWORD
       - OPENAPI_SPEC=/app/resources/crapi-openapi-spec.json
       - DEFAULT_MODEL=gpt-4o-mini
       - CHROMA_HOST=chromadb
@@ -260,7 +262,7 @@ services:
     image: 'mongo:4.4'
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: crapisecretpassword
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in .env or the environment}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:27017:27017"
     healthcheck:
@@ -298,7 +300,7 @@ services:
     container_name: mailhog
     image: crapi/mailhog:${VERSION:-latest}
     environment:
-      MH_MONGO_URI: admin:crapisecretpassword@mongodb:27017
+      MH_MONGO_URI: admin:${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in .env or the environment}@mongodb:27017
       MH_STORAGE: mongodb
     ports:
       #  - "127.0.0.1:1025:1025" # smtp server

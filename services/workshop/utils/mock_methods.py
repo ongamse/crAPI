@@ -12,6 +12,7 @@
 # limitations under the License.
 
 import logging
+import secrets
 import jwt
 from functools import wraps
 from rest_framework import status
@@ -41,8 +42,7 @@ def get_sample_mechanic_data():
         "email": "mechraju@crapi.com",
         "mechanic_code": "TRAC_MEC_3",
         "number": "9123456708",
-        # Test fixture only, not a real credential.
-        "password": "admin",
+        "password": secrets.token_hex(8),
     }
 
 
@@ -55,8 +55,7 @@ def get_sample_user_data():
         "name": "TestUser",
         "email": "test@crapi.com",
         "number": "9123456708",
-        # Test fixture only, not a real credential.
-        "password": "password",
+        "password": secrets.token_hex(8),
     }
 
 
@@ -91,8 +90,7 @@ def get_sample_admin_user():
         "name": "Admin 1",
         "email": "admin1@crapi.com",
         "number": "9123456700",
-        # Test fixture only, not a real credential.
-        "password": "password1",
+        "password": secrets.token_hex(8),
         "role": User.ROLE_CHOICES.ADMIN,
     }
 
