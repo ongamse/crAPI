@@ -131,7 +131,7 @@ public class ProfileServiceImplTest {
     User user = getDummyUser();
     Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(user);
     Mockito.when(profileVideoRepository.findByUser_id(Mockito.anyLong())).thenReturn(null);
-    profileService.getOwnedProfileVideo(1l, getMockHttpRequest());
+    profileService.getOwnedProfileVideo(getMockHttpRequest());
     Mockito.verify(profileVideoRepository, Mockito.times(0)).save(Mockito.any());
   }
 
@@ -144,7 +144,7 @@ public class ProfileServiceImplTest {
     Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(user);
     Mockito.when(profileVideoRepository.findByUser_id(Mockito.anyLong())).thenReturn(profileVideo);
     Mockito.when(profileVideoRepository.save(Mockito.any())).thenReturn(profileVideo);
-    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(1l, getMockHttpRequest());
+    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(getMockHttpRequest());
     ProfileVideo profileVideoResponse = profileService.updateProfileVideo(ownedVideo, videoForm);
     Mockito.verify(profileVideoRepository, Mockito.times(1)).save(Mockito.any());
     Assertions.assertEquals(profileVideo.getVideo_name(), profileVideoResponse.getVideo_name());
@@ -160,7 +160,7 @@ public class ProfileServiceImplTest {
     Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(user);
     Mockito.when(profileVideoRepository.findByUser_id(Mockito.anyLong())).thenReturn(profileVideo);
     Mockito.when(profileVideoRepository.save(Mockito.any())).thenReturn(profileVideo);
-    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(1l, getMockHttpRequest());
+    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(getMockHttpRequest());
     ProfileVideo profileVideoResponse = profileService.updateProfileVideo(ownedVideo, videoForm);
     Mockito.verify(profileVideoRepository, Mockito.times(1)).save(Mockito.any());
     Assertions.assertEquals(profileVideo.getVideo_name(), profileVideoResponse.getVideo_name());
@@ -174,20 +174,18 @@ public class ProfileServiceImplTest {
     String expectedMessage = UserMessage.SORRY_DIDNT_GET_PROFILE + user.getEmail();
     Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(user);
     Mockito.when(profileVideoRepository.findByUser_id(Mockito.anyLong())).thenReturn(null);
-    profileService.getOwnedProfileVideo(1l, getMockHttpRequest());
+    profileService.getOwnedProfileVideo(getMockHttpRequest());
     Mockito.verify(profileVideoRepository, Mockito.times(0)).save(Mockito.any());
   }
 
   @Test(expected = CRAPIExceptionHandler.class)
-  @DisplayName("updateProfileVideoFailWhenVideoIdBelongsToAnotherUser")
-  public void updateProfileVideoFailWhenVideoIdDoesNotMatchOwnVideo() {
+  @DisplayName("updateProfileVideoFailWhenVideoNameHasDisallowedCharacters")
+  public void updateProfileVideoFailWhenVideoNameInvalid() {
     VideoForm videoForm = getDummyVideoForm();
-    User user = getDummyUser();
+    videoForm.setVideoName("bad;name`id`");
     ProfileVideo profileVideo = getDummyProfileVideo();
-    Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(user);
-    Mockito.when(profileVideoRepository.findByUser_id(Mockito.anyLong())).thenReturn(profileVideo);
     try {
-      profileService.getOwnedProfileVideo(2l, getMockHttpRequest());
+      profileService.updateProfileVideo(profileVideo, videoForm);
     } finally {
       Mockito.verify(profileVideoRepository, Mockito.times(0)).save(Mockito.any());
     }

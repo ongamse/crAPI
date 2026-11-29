@@ -29,7 +29,7 @@ public interface ProfileService {
 
   ProfileVideo uploadProfileVideo(MultipartFile file, HttpServletRequest request);
 
-  ProfileVideo getOwnedProfileVideo(Long videoId, HttpServletRequest request);
+  ProfileVideo getOwnedProfileVideo(HttpServletRequest request);
 
   ProfileVideo updateProfileVideo(ProfileVideo ownedVideo, VideoForm videoForm);
 

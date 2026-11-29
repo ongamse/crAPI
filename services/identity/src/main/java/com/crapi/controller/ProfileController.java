@@ -17,6 +17,7 @@ package com.crapi.controller;
 import com.crapi.constant.UserMessage;
 import com.crapi.entity.ProfileVideo;
 import com.crapi.entity.UserDetails;
+import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.model.CRAPIResponse;
 import com.crapi.model.VideoForm;
 import com.crapi.service.ProfileService;
@@ -96,7 +97,12 @@ public class ProfileController {
       @PathVariable("video_id") Long videoId,
       @RequestBody VideoForm videoForm,
       HttpServletRequest request) {
-    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(videoId, request);
+    // The video is resolved purely from the authenticated user; the path id is only compared
+    // against the resolved entity's own id and never used as a lookup key.
+    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(request);
+    if (videoId == null || ownedVideo.getId() != videoId.longValue()) {
+      throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE, 404);
+    }
     ProfileVideo profileVideo = profileService.updateProfileVideo(ownedVideo, videoForm);
     if (profileVideo != null) return ResponseEntity.status(HttpStatus.OK).body(profileVideo);
     else

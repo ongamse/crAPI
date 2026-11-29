@@ -33,6 +33,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,6 +49,11 @@ public class ProfileServiceImpl implements ProfileService {
   @Autowired UserService userService;
   @Autowired ProfileVideoRepository profileVideoRepository;
   @Autowired UserDetailsRepository userDetailsRepository;
+
+  private static final Pattern VIDEO_NAME_PATTERN =
+      Pattern.compile("[\\p{L}\\p{N} _.,+()\\[\\]\\-]{1,255}");
+  // Conversion params are free-form by design of this API; only printable ASCII is accepted.
+  private static final Pattern CONVERSION_PARAMS_PATTERN = Pattern.compile("[\\x20-\\x7E]{1,255}");
 
   @Value("${app.enable_shell_injection}")
   private boolean enable_shell_injection;
@@ -151,15 +158,17 @@ public class ProfileServiceImpl implements ProfileService {
   }
 
   /**
-   * @param videoId id of the video, must belong to the token user
    * @param request getting jwt token for user from request header
-   * @return the token user's own video with that id
+   * @return the token user's own video, resolved only from the authenticated user
    */
   @Transactional
   @Override
-  public ProfileVideo getOwnedProfileVideo(Long videoId, HttpServletRequest request) {
+  public ProfileVideo getOwnedProfileVideo(HttpServletRequest request) {
     User user = userService.getUserFromToken(request);
-    ProfileVideo ownVideo = findOwnVideo(user, videoId);
+    ProfileVideo ownVideo =
+        (user != null && user.getId() != null)
+            ? profileVideoRepository.findByUser_id(user.getId())
+            : null;
     if (ownVideo != null) {
       return ownVideo;
     }
@@ -174,11 +183,25 @@ public class ProfileServiceImpl implements ProfileService {
   @Transactional
   @Override
   public ProfileVideo updateProfileVideo(ProfileVideo ownedVideo, VideoForm videoForm) {
-    ownedVideo.setVideo_name(videoForm.getVideoName());
-    ownedVideo.setConversion_params(
-        (videoForm.getConversion_params() != null
-            ? videoForm.getConversion_params()
-            : ownedVideo.getConversion_params()));
+    String requestedName = videoForm.getVideoName();
+    if (requestedName != null) {
+      // Copy only a name that fully matches the allow-listed pattern (parsed, not passed through).
+      Matcher nameMatcher = VIDEO_NAME_PATTERN.matcher(requestedName);
+      if (!nameMatcher.matches()) {
+        throw new CRAPIExceptionHandler(UserMessage.INVALID_CHANGE_REQUEST, 400);
+      }
+      ownedVideo.setVideo_name(nameMatcher.group());
+    } else {
+      ownedVideo.setVideo_name(null);
+    }
+    String requestedParams = videoForm.getConversion_params();
+    if (requestedParams != null) {
+      Matcher paramsMatcher = CONVERSION_PARAMS_PATTERN.matcher(requestedParams);
+      if (!paramsMatcher.matches()) {
+        throw new CRAPIExceptionHandler(UserMessage.INVALID_CHANGE_REQUEST, 400);
+      }
+      ownedVideo.setConversion_params(paramsMatcher.group());
+    }
     profileVideoRepository.save(ownedVideo);
     return ownedVideo;
   }
