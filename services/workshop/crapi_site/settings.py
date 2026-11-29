@@ -89,6 +89,13 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Fixed, server side target of the contact_mechanic feature. The outbound request
+# is always sent to <scheme>://<allow-listed host>[:MECHANIC_API_PORT]
+# MECHANIC_API_PATH; the port (unset means the scheme default) and the path are
+# never taken from the request.
+MECHANIC_API_PATH = "/workshop/api/mechanic/receive_report"
+MECHANIC_API_PORT = int(os.environ.get("MECHANIC_API_PORT") or 0) or None
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")

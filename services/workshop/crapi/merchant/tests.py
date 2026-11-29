@@ -207,14 +207,47 @@ class MerchantTestCase(TestCase):
         should get a valid response from mechanic_api
         :return: None
         """
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
-        )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {"sent": True}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
-        self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
+        self.assertEqual(res.json()["response_from_mechanic_api"], {"sent": True})
+
+    @override_settings(
+        MECHANIC_API_ALLOWED_HOSTS=["www.google.com"],
+        MECHANIC_API_PATH="/workshop/api/mechanic/receive_report",
+        MECHANIC_API_PORT=None,
+    )
+    def test_mechanic_api_path_port_and_query_are_server_controlled(self):
+        """
+        only the allow-listed host is taken from mechanic_api; the port, path
+        and query come from settings, request data only goes in params
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "https://www.google.com:8443/some/other/path?x=1#frag"
+        )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            mock_get.call_args.args[0],
+            "https://www.google.com/workshop/api/mechanic/receive_report",
+        )
+        self.assertFalse(mock_get.call_args.kwargs["allow_redirects"])
 
     @override_settings(
         MECHANIC_API_ALLOWED_HOSTS=["www.google.com"],
@@ -248,12 +281,15 @@ class MerchantTestCase(TestCase):
         :return: None
         """
         del self.contact_mechanic_request_body["repeat_request_if_failed"]
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
-        )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
 
     def test_receive_report_and_get_report(self):

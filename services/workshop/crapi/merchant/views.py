@@ -44,8 +44,8 @@ logger = logging.getLogger()
 _ALLOWED_MECHANIC_API_SCHEMES = ("http", "https")
 # Strict "Bearer <token>" shape: a bounded run of RFC 6750 token characters
 # (JWT base64url / dot alphabet, plus "@" for email-subject tokens used by the
-# test auth mock). No whitespace, CR/LF or other control characters, so only a
-# well-formed token can ever be placed in the outbound Authorization header.
+# test auth mock). No whitespace, CR/LF or other control characters; a request
+# whose Authorization header does not match is rejected.
 _BEARER_TOKEN_RE = re.compile(r"Bearer (?P<token>[A-Za-z0-9._~+/@=-]{1,4096})")
 _ALWAYS_BLOCKED_NETWORKS = (
     ipaddress.ip_network("169.254.0.0/16"),
@@ -102,18 +102,20 @@ def _trusted_mechanic_api_host(hostname, request_host):
 
 def build_mechanic_api_url(url, request_host):
     """
-    Validates the user supplied mechanic_api url and rebuilds it from server
-    controlled parts: the scheme and host come from fixed / configured values
-    (never from the request); only the port, path and query are taken from
-    the request. Only http/https without embedded credentials is accepted, the
-    host must be allow-listed and no resolved address may be link-local /
-    metadata / unspecified / multicast / reserved.
+    Validates the user supplied mechanic_api url and rebuilds it entirely from
+    server controlled parts: the scheme and host come from fixed / configured
+    values, the port and path from settings.MECHANIC_API_PORT /
+    settings.MECHANIC_API_PATH; nothing but the scheme/host selection is taken
+    from the request, and the query is never part of the url. Only http/https
+    without embedded credentials is accepted, the host must be allow-listed and
+    no resolved address may be link-local / metadata / unspecified / multicast
+    / reserved.
     :returns (error message string, None) or (None, safe url string)
     """
     try:
         parsed = urlsplit(url)
         hostname = parsed.hostname
-        port = parsed.port
+        _ = parsed.port  # raises ValueError for a malformed port
     except (ValueError, AttributeError, TypeError):
         return messages.INVALID_MECHANIC_API, None
     scheme = parsed.scheme.lower()
@@ -132,6 +134,7 @@ def build_mechanic_api_url(url, request_host):
         _ALLOWED_MECHANIC_API_SCHEMES.index(scheme)
     ]
 
+    port = settings.MECHANIC_API_PORT
     try:
         addr_infos = socket.getaddrinfo(
             trusted_host, port or (443 if trusted_scheme == "https" else 80)
@@ -149,7 +152,9 @@ def build_mechanic_api_url(url, request_host):
     netloc = f"[{trusted_host}]" if ":" in trusted_host else trusted_host
     if port:
         netloc = f"{netloc}:{int(port)}"
-    return None, urlunsplit((trusted_scheme, netloc, parsed.path, parsed.query, ""))
+    return None, urlunsplit(
+        (trusted_scheme, netloc, settings.MECHANIC_API_PATH, "", "")
+    )
 
 
 class ContactMechanicView(APIView):
@@ -205,10 +210,7 @@ class ContactMechanicView(APIView):
                 {"message": url_error}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        token_match = _BEARER_TOKEN_RE.fullmatch(
-            request.META.get("HTTP_AUTHORIZATION", "")
-        )
-        if token_match is None:
+        if not _BEARER_TOKEN_RE.fullmatch(request.META.get("HTTP_AUTHORIZATION", "")):
             log_error(
                 request.path,
                 request.data,
@@ -220,8 +222,9 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        outbound_authorization = f"Bearer {token_match.group('token')}"
-
+        # The outbound target is the fixed, unauthenticated receive_report
+        # endpoint (settings.MECHANIC_API_PATH), so the caller's token is
+        # validated above but deliberately never forwarded to the mechanic api.
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {mechanic_api_url}")
@@ -229,7 +232,6 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     mechanic_api_url,
                     params=request_data,
-                    headers={"Authorization": outbound_authorization},
                     verify=settings.OUTBOUND_TLS_VERIFY,
                     allow_redirects=False,
                 )
