@@ -16,6 +16,9 @@ tlsEnabled: false
 # (API gateway, identity). Empty means the default trust store; validation is always on.
 tlsCaBundle: ""
 jwtExpiration: 604800000
+# Comma separated origins (scheme://host[:port]) allowed to call identity/workshop
+# cross-origin. Empty means same-origin only; wildcards are ignored.
+corsAllowedOrigins: ""
 openAIApiKey: ""
 logLevel: INFO
 
