@@ -134,42 +134,38 @@ public class JwtProvider {
    */
   public String getUserNameFromJwtToken(String token) throws ParseException {
     SignedJWT signedJWT = SignedJWT.parse(token);
-    if (!verifySignature(signedJWT)) {
+    // Verify against the server's own RSA public key only. RSASSAVerifier supports RSA-family
+    // algorithms only and rejects any other header algorithm (HS*, ES*), and key material carried
+    // in the token header (jku, jwk, kid) is never used. Nothing is read from the token before
+    // this check passes. Fails closed.
+    boolean valid;
+    try {
+      valid = signedJWT.verify(new RSASSAVerifier(this.publicRSAKey));
+    } catch (JOSEException e) {
+      log.error("JWT signature verification failed -> Message: %d", e);
+      throw new ParseException("Invalid JWT signature", 0);
+    }
+    if (!valid) {
       throw new ParseException("Invalid JWT signature", 0);
     }
     return signedJWT.getJWTClaimsSet().getSubject();
   }
 
   /**
-   * Verify the token signature against the server's own RSA public key only. The algorithm must be
-   * in the RSA family; key material and algorithm hints carried in the token header (jku, kid, HS*)
-   * are never trusted. Fails closed.
-   */
-  private boolean verifySignature(SignedJWT signedJWT) {
-    try {
-      JWSAlgorithm alg = signedJWT.getHeader().getAlgorithm();
-      if (!JWSAlgorithm.Family.RSA.contains(alg)) {
-        log.debug("Unsupported JWT algorithm");
-        return false;
-      }
-      boolean valid = signedJWT.verify(new RSASSAVerifier(this.publicRSAKey));
-      log.debug("JWT valid?: " + valid);
-      return valid;
-    } catch (JOSEException e) {
-      log.error("JWT signature verification failed -> Message: %d", e);
-      return false;
-    }
-  }
-
-  /**
    * @param authToken
-   * @return true only when the token is a signed JWT with a valid signature
+   * @return true only when the token is a signed JWT with a valid signature against the server's
+   *     own RSA public key. Fails closed.
    */
   public boolean validateJwtToken(String authToken) {
     try {
-      return verifySignature(SignedJWT.parse(authToken));
+      SignedJWT signedJWT = SignedJWT.parse(authToken);
+      boolean valid = signedJWT.verify(new RSASSAVerifier(this.publicRSAKey));
+      log.debug("JWT valid?: " + valid);
+      return valid;
     } catch (ParseException e) {
       log.error("Could not parse JWT Token -> Message: %d", e);
+    } catch (JOSEException e) {
+      log.error("JWT signature verification failed -> Message: %d", e);
     }
 
     return false;
