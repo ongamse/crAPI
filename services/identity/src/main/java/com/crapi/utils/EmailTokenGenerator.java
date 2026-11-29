@@ -15,8 +15,22 @@
 package com.crapi.utils;
 
 public class EmailTokenGenerator {
-  static String charsequence = "abcdefghijklmnopqrstuvwxzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  static String charsequence = buildCharSequence();
   static String num = "0123456789";
+
+  /** Lowercase a-z without 'y' (kept for compatibility with the original alphabet), then A-Z. */
+  private static String buildCharSequence() {
+    StringBuilder sb = new StringBuilder();
+    for (char c = 'a'; c <= 'z'; c++) {
+      if (c != 'y') {
+        sb.append(c);
+      }
+    }
+    for (char c = 'A'; c <= 'Z'; c++) {
+      sb.append(c);
+    }
+    return sb.toString();
+  }
 
   /**
    * @param length
