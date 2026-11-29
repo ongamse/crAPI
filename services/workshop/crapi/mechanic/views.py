@@ -238,7 +238,7 @@ class GetReportView(APIView):
             )
         serializer = MechanicServiceRequestSerializer(service_request)
         response_data = dict(serializer.data)
-        service_report_pdf(response_data, report_id)
+        service_report_pdf(response_data, int(service_request.id))
         return Response(response_data, status=status.HTTP_200_OK)
 
 
@@ -391,44 +391,59 @@ class DownloadReportView(APIView):
             )
 
         filename_from_user = unquote(filename_from_user)
-        full_path = resolve_report_path(filename_from_user)
-        if full_path is None:
+        if not is_plain_report_name(filename_from_user):
             return Response(
                 {"message": "Invalid input."},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        if os.path.exists(full_path) and os.path.isfile(full_path):
-            return FileResponse(open(full_path, 'rb'))
-        elif not os.path.exists(full_path):
+        # The request value is only compared against the server-side listing
+        # of the reports directory; the path is built from the listed name.
+        report_path = find_report_file(filename_from_user)
+        if report_path is None:
             return Response(
-                {"message": f"File not found at '{full_path}'."},
+                {"message": f"File not found at '{filename_from_user}'."},
                 status=status.HTTP_404_NOT_FOUND
             )
-        else:
-            return Response(
-                {"message": f"'{full_path}' is not a file."},
-                status=status.HTTP_403_FORBIDDEN
-            )
+        if os.path.isfile(report_path):
+            return FileResponse(open(report_path, 'rb'))
+        return Response(
+            {"message": f"'{filename_from_user}' is not a file."},
+            status=status.HTTP_403_FORBIDDEN
+        )
 
-def resolve_report_path(filename: str):
+
+def is_plain_report_name(filename: str) -> bool:
     """
-    Resolves filename inside the reports directory. Returns the canonical
-    path, or None if the name is not a plain file name or escapes the
-    reports directory.
+    True if the name is a plain file name (no separators, NUL or dot names).
     """
-    if (
+    return not (
         not filename
         or "\x00" in filename
         or "/" in filename
         or "\\" in filename
         or filename in (".", "..")
-    ):
+    )
+
+
+def reports_directory() -> str:
+    return os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
+
+
+def find_report_file(requested_name: str):
+    """
+    Looks the requested name up in the reports directory listing and returns
+    the path built from the server-side directory entry, or None when no
+    such entry exists. Request data never reaches a path-building call.
+    """
+    reports_dir = reports_directory()
+    try:
+        entries = os.listdir(reports_dir)
+    except OSError:
         return None
-    reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
-    full_path = os.path.realpath(os.path.join(reports_dir, filename))
-    if os.path.commonpath([reports_dir, full_path]) != reports_dir:
-        return None
-    return full_path
+    for entry in entries:
+        if entry == requested_name:
+            return os.path.join(reports_dir, entry)
+    return None
 
 
 def validate_filename(input: str) -> bool:
@@ -443,11 +458,10 @@ def service_report_pdf(response_data, report_id):
     """
     Generates service report's PDF file from a template and saves it to the disk.
     """
-    reports_dir = os.path.join(settings.BASE_DIR, 'reports')
+    reports_dir = reports_directory()
     os.makedirs(reports_dir, exist_ok=True)
-    report_filepath = resolve_report_path(f"report_{report_id}")
-    if report_filepath is None:
-        raise ValueError("Invalid report id")
+    # report_id is the database primary key of a stored ServiceRequest.
+    report_filepath = os.path.join(reports_dir, "report_%d" % report_id)
 
     template = get_template('service_report.html')
     html_string = template.render({'service': response_data})
