@@ -22,7 +22,7 @@ spec:
       volumes:
         - name: jwt-key-secret
           secret:
-            secretName: jwt-key-secret
+            secretName: crapi-jwt-keys
       containers:
         - name: crapi-identity
           image: crapi/crapi-identity:latest

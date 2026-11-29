@@ -45,6 +45,7 @@ cp "$MOUNT_DIR/deploy/docker/docker-compose.yml" /opt/crapi \
 # Generate credentials for this install (not stored in the repository)
 {
     echo "DB_PASSWORD=$(openssl rand -hex 16)"
+    echo "MONGO_DB_PASSWORD=$(openssl rand -hex 16)"
     echo "API_GATEWAY_PASSWORD=$(openssl rand -hex 16)"
     echo "MECHANIC_SEED_PASSWORD=$(openssl rand -hex 16)"
 } > /opt/crapi/.env

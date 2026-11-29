@@ -22,12 +22,12 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   esac
   export TLS_KEYSTORE
   KEYSTORE_PATH="${TLS_KEYSTORE#file:}"
-  if [ -z "$TLS_KEYSTORE_PASSWORD" ]; then
-    echo "TLS_KEYSTORE_PASSWORD must be set when TLS is enabled" >&2
-    exit 1
-  fi
   if [ ! -s "$KEYSTORE_PATH" ]; then
     echo "No TLS keystore supplied, generating an ephemeral self-signed keystore"
+    if [ -z "$TLS_KEYSTORE_PASSWORD" ]; then
+      TLS_KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+      export TLS_KEYSTORE_PASSWORD
+    fi
     mkdir -p "$(dirname "$KEYSTORE_PATH")"
     ( umask 077 && keytool -genkeypair -alias "${TLS_KEY_ALIAS:-identity}" \
         -keyalg RSA -keysize 2048 -validity 365 -dname "CN=$(hostname)" \
@@ -35,6 +35,12 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
         -storetype PKCS12 -keystore "$KEYSTORE_PATH" \
         -storepass "$TLS_KEYSTORE_PASSWORD" -keypass "${TLS_KEY_PASSWORD:-$TLS_KEYSTORE_PASSWORD}" )
   fi
+  if [ -z "$TLS_KEYSTORE_PASSWORD" ]; then
+    echo "TLS_KEYSTORE_PASSWORD must be set when TLS is enabled with a supplied keystore" >&2
+    exit 1
+  fi
+  TLS_KEY_PASSWORD="${TLS_KEY_PASSWORD:-$TLS_KEYSTORE_PASSWORD}"
+  export TLS_KEY_PASSWORD
 fi
 
 java -jar /app/identity-service-1.0-SNAPSHOT.jar "--app.jwksJson=$JWKS"

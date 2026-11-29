@@ -19,9 +19,9 @@ kubectl create namespace crapi
 # No signing key is committed. Put your own jwks.json in ../keys to use it; otherwise the
 # identity service generates an ephemeral key at start-up.
 if [ -d ../keys ]; then
-  kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+  kubectl create -n crapi secret generic crapi-jwt-keys --from-file=../keys
 else
-  kubectl create -n crapi secret generic jwt-key-secret
+  kubectl create -n crapi secret generic crapi-jwt-keys
 fi
 # Credentials are not committed. Export these before running this script.
 : "${DB_PASSWORD:?Set DB_PASSWORD}" "${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD}" "${SECRET_KEY:?Set SECRET_KEY}"

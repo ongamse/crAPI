@@ -167,6 +167,7 @@ jobs:
       - name: Generate crAPI credentials
         run: |
              echo "DB_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
+             echo "MONGO_DB_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
              echo "API_GATEWAY_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
              echo "MECHANIC_SEED_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
 
@@ -225,6 +226,7 @@ jobs:
       - name: Generate test credentials
         run: |
           echo "DB_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
+          echo "MONGO_DB_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
           echo "SECRET_KEY=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
           echo "API_GATEWAY_PASSWORD=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
 
