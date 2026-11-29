@@ -46,7 +46,8 @@ services:
       - API_GATEWAY_CA_BUNDLE=${API_GATEWAY_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
-      - TLS_KEYSTORE=classpath:certs/server.p12
+      # No keystore is shipped. Mount one at this path, or an ephemeral one is generated at start-up.
+      - TLS_KEYSTORE=file:/app/certs/server.p12
       - TLS_KEYSTORE_PASSWORD=passw0rd
       - TLS_KEY_PASSWORD=passw0rd
       - TLS_KEY_ALIAS=identity

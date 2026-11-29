@@ -5,4 +5,9 @@ deploy/vagrant/.vagrant
 *.local
 services/chatbot/db
 services/certs/
+# Generated TLS key material must never be committed
+services/*/certs/
+services/identity/src/main/resources/certs/
+services/gateway-service/server.key
+services/gateway-service/server.crt
 docker-compose.local.yml

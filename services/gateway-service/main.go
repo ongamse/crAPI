@@ -172,6 +172,8 @@ func maskLeft(s string) string {
 
 func main() {
 	port := flag.Int("port", 443, "port number")
+	tlsCert := flag.String("tls-cert", "server.crt", "path to the PEM TLS certificate")
+	tlsKey := flag.String("tls-key", "server.key", "path to the PEM TLS private key (supplied at runtime)")
 	flag.Parse()
 	if os.Getenv("API_GATEWAY_PASSWORD") == "" {
 		log.Fatal("API_GATEWAY_PASSWORD environment variable must be set")
@@ -181,7 +183,7 @@ func main() {
 	http.HandleFunc("/v1/payment", GetPayMentInfo)
 	listen_addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Listening on %s", listen_addr)
-	err := http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	err := http.ListenAndServeTLS(listen_addr, *tlsCert, *tlsKey, nil)
 	if err != nil {
 		log.Fatal("ListenAndServe: ", err)
 	}

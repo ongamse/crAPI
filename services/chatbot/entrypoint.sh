@@ -27,6 +27,14 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   if [ "$TLS_KEY" = "" ]; then
     TLS_KEY=$DIR/certs/server.key
   fi
+  # No key material is committed. Generate an ephemeral self-signed pair when none is supplied.
+  if [ ! -s "$TLS_CERTIFICATE" ] || [ ! -s "$TLS_KEY" ]; then
+    echo "No TLS certificate supplied, generating an ephemeral self-signed certificate"
+    mkdir -p "$(dirname "$TLS_CERTIFICATE")" "$(dirname "$TLS_KEY")"
+    ( umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 \
+        -keyout "$TLS_KEY" -out "$TLS_CERTIFICATE" \
+        -subj "/CN=$(hostname)" -addext "subjectAltName=DNS:$(hostname),DNS:localhost" ) || exit 1
+  fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
   uvicorn chatbot.app:app --timeout-keep-alive 600 --host 0.0.0.0 --port ${SERVER_PORT} --ssl-certfile $TLS_CERTIFICATE --ssl-keyfile $TLS_KEY --log-level=debug

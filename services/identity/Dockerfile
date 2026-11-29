@@ -31,7 +31,7 @@ RUN apt -y update && apt -y install curl && apt -y clean
 # RUN wget https://www.yourkit.com/download/docker/YourKit-JavaProfiler-2023.9-docker.zip -P /tmp/ && \
 #   unzip /tmp/YourKit-JavaProfiler-2023.9-docker.zip -d /usr/local && \
 #   rm /tmp/YourKit-JavaProfiler-2023.9-docker.zip
-RUN mkdir /app
+RUN mkdir -p /app /app/certs
 WORKDIR /app
 COPY --from=gradlebuild /app/build/libs/identity-service-1.0-SNAPSHOT.jar /app/identity-service-1.0-SNAPSHOT.jar
 

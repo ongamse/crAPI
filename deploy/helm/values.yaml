@@ -78,7 +78,8 @@ identity:
     smtpAuth: true
     smtpStartTLS: true
     keyStoreType: PKCS12
-    keyStore: classpath:certs/server.p12
+    # No keystore is shipped; mount one here or an ephemeral one is generated at start-up.
+    keyStore: file:/app/certs/server.p12
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity

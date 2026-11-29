@@ -21,8 +21,17 @@ else
     export HTTP_PROTOCOL=http
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.conf.template
 fi
+# No TLS key material is shipped in the image. Mount a certificate and key at
+# /app/certs/server.crt and /app/certs/server.key (for example from a Secret).
+# If they are not supplied, generate an ephemeral self-signed pair at start-up.
+if [ ! -s /app/certs/server.crt ] || [ ! -s /app/certs/server.key ]; then
+    echo "No TLS certificate supplied, generating an ephemeral self-signed certificate"
+    mkdir -p /app/certs
+    ( umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 \
+        -keyout /app/certs/server.key -out /app/certs/server.crt \
+        -subj "/CN=$(hostname)" -addext "subjectAltName=DNS:$(hostname),DNS:localhost" ) || exit 1
+fi
 ls -al /app/certs
-env
 envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
 openresty
 exec "$@"

@@ -44,6 +44,14 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   if [ "$TLS_KEY" = "" ]; then
     TLS_KEY=$DIR/certs/server.key
   fi
+  # No key material is committed. Generate an ephemeral self-signed pair when none is supplied.
+  if [ ! -s "$TLS_CERTIFICATE" ] || [ ! -s "$TLS_KEY" ]; then
+    echo "No TLS certificate supplied, generating an ephemeral self-signed certificate"
+    mkdir -p "$(dirname "$TLS_CERTIFICATE")" "$(dirname "$TLS_KEY")"
+    ( umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 \
+        -keyout "$TLS_KEY" -out "$TLS_CERTIFICATE" \
+        -subj "/CN=$(hostname)" -addext "subjectAltName=DNS:$(hostname),DNS:localhost" ) || exit 1
+  fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
   # python3 manage.py runserver_plus --cert-file $TLS_CERTIFICATE --key-file $TLS_KEY --noreload 0.0.0.0:${SERVER_PORT}
