@@ -19,7 +19,7 @@ import ipaddress
 import logging
 import re
 import socket
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
@@ -73,53 +73,81 @@ def _is_blocked_address(address):
     )
 
 
-def validate_mechanic_api_url(url, request_host):
+def _trusted_mechanic_api_host(hostname, request_host):
     """
-    Validates the user supplied mechanic_api url.
-    Allowed destinations are the host serving this request and the hosts
-    configured in settings.MECHANIC_API_ALLOWED_HOSTS. Only http/https
-    without embedded credentials is accepted, and no resolved address may be
-    link-local / metadata / unspecified / multicast / reserved.
-    :returns error message string, or None if the url is allowed
+    Resolves a requested hostname to a server controlled value. The returned
+    string is always an entry of settings.MECHANIC_API_ALLOWED_HOSTS or of
+    settings.ALLOWED_HOSTS (the hosts this service is served under, which is
+    how the host serving the request is matched), never the request value.
+    :returns the configured host string, or None if the host is not allowed
+    """
+    try:
+        request_hostname = urlsplit("//" + request_host).hostname
+    except ValueError:
+        request_hostname = None
+    serving_hosts = [
+        host
+        for host in settings.ALLOWED_HOSTS
+        if request_hostname and host.strip("[]").lower() == request_hostname.lower()
+    ]
+    candidates = list(settings.MECHANIC_API_ALLOWED_HOSTS) + serving_hosts
+    for configured in candidates:
+        configured = configured.strip().strip("[]")
+        if configured and configured != "*" and configured.lower() == hostname.lower():
+            return configured
+    return None
+
+
+def build_mechanic_api_url(url, request_host):
+    """
+    Validates the user supplied mechanic_api url and rebuilds it from server
+    controlled parts: the scheme and host come from fixed / configured values
+    (never from the request); only the port, path and query are taken from
+    the request. Only http/https without embedded credentials is accepted, the
+    host must be allow-listed and no resolved address may be link-local /
+    metadata / unspecified / multicast / reserved.
+    :returns (error message string, None) or (None, safe url string)
     """
     try:
         parsed = urlsplit(url)
         hostname = parsed.hostname
         port = parsed.port
     except (ValueError, AttributeError, TypeError):
-        return messages.INVALID_MECHANIC_API
+        return messages.INVALID_MECHANIC_API, None
+    scheme = parsed.scheme.lower()
     if (
-        parsed.scheme.lower() not in _ALLOWED_MECHANIC_API_SCHEMES
+        scheme not in _ALLOWED_MECHANIC_API_SCHEMES
         or not hostname
         or parsed.username is not None
         or parsed.password is not None
     ):
-        return messages.INVALID_MECHANIC_API
+        return messages.INVALID_MECHANIC_API, None
 
-    try:
-        request_hostname = urlsplit("//" + request_host).hostname
-    except ValueError:
-        request_hostname = None
-    allowed_hosts = {h.lower() for h in settings.MECHANIC_API_ALLOWED_HOSTS}
-    if request_hostname:
-        allowed_hosts.add(request_hostname.lower())
-    if hostname.lower() not in allowed_hosts:
-        return messages.MECHANIC_API_HOST_NOT_ALLOWED
+    trusted_host = _trusted_mechanic_api_host(hostname, request_host)
+    if trusted_host is None:
+        return messages.MECHANIC_API_HOST_NOT_ALLOWED, None
+    trusted_scheme = _ALLOWED_MECHANIC_API_SCHEMES[
+        _ALLOWED_MECHANIC_API_SCHEMES.index(scheme)
+    ]
 
     try:
         addr_infos = socket.getaddrinfo(
-            hostname, port or (443 if parsed.scheme.lower() == "https" else 80)
+            trusted_host, port or (443 if trusted_scheme == "https" else 80)
         )
     except (socket.gaierror, UnicodeError):
-        return messages.INVALID_MECHANIC_API
+        return messages.INVALID_MECHANIC_API, None
     for addr_info in addr_infos:
         try:
             address = ipaddress.ip_address(addr_info[4][0].split("%")[0])
         except ValueError:
-            return messages.INVALID_MECHANIC_API
+            return messages.INVALID_MECHANIC_API, None
         if _is_blocked_address(address):
-            return messages.MECHANIC_API_HOST_NOT_ALLOWED
-    return None
+            return messages.MECHANIC_API_HOST_NOT_ALLOWED, None
+
+    netloc = f"[{trusted_host}]" if ":" in trusted_host else trusted_host
+    if port:
+        netloc = f"{netloc}:{int(port)}"
+    return None, urlunsplit((trusted_scheme, netloc, parsed.path, parsed.query, ""))
 
 
 class ContactMechanicView(APIView):
@@ -164,8 +192,9 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        request_url = request_data["mechanic_api"]
-        url_error = validate_mechanic_api_url(request_url, request.get_host())
+        url_error, mechanic_api_url = build_mechanic_api_url(
+            request_data["mechanic_api"], request.get_host()
+        )
         if url_error:
             log_error(
                 request.path, request.data, status.HTTP_400_BAD_REQUEST, url_error
@@ -189,10 +218,10 @@ class ContactMechanicView(APIView):
 
         repeat_count = 0
         while True:
-            logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
+            logger.info(f"Repeat count: {repeat_count}, mechanic_api: {mechanic_api_url}")
             try:
                 mechanic_response = requests.get(
-                    request_url,
+                    mechanic_api_url,
                     params=request_data,
                     headers={"Authorization": authorization},
                     verify=settings.OUTBOUND_TLS_VERIFY,
