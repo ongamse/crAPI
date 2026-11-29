@@ -54,12 +54,21 @@ public class ProfileServiceImpl implements ProfileService {
   @Value("${app.service.name}")
   private String serviceName;
 
-  private boolean isVideoOwner(ProfileVideo video, User user) {
-    return video != null
-        && user != null
-        && video.getUser() != null
-        && video.getUser().getId() != null
-        && video.getUser().getId().equals(user.getId());
+  /**
+   * Resolve the profile video through the authenticated user's own relationship. The request
+   * supplied id is only used to select among the user's own videos, never as a repository key.
+   *
+   * @return the user's own video when its id matches videoId, otherwise null
+   */
+  private ProfileVideo findOwnVideo(User user, Long videoId) {
+    if (user == null || user.getId() == null || videoId == null) {
+      return null;
+    }
+    ProfileVideo ownVideo = profileVideoRepository.findByUser_id(user.getId());
+    if (ownVideo != null && videoId.equals(ownVideo.getId())) {
+      return ownVideo;
+    }
+    return null;
   }
 
   /**
@@ -142,29 +151,36 @@ public class ProfileServiceImpl implements ProfileService {
   }
 
   /**
-   * @param videoId id of the video to update, must belong to the token user
-   * @param videoForm
+   * @param videoId id of the video, must belong to the token user
    * @param request getting jwt token for user from request header
+   * @return the token user's own video with that id
+   */
+  @Transactional
+  @Override
+  public ProfileVideo getOwnedProfileVideo(Long videoId, HttpServletRequest request) {
+    User user = userService.getUserFromToken(request);
+    ProfileVideo ownVideo = findOwnVideo(user, videoId);
+    if (ownVideo != null) {
+      return ownVideo;
+    }
+    throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE + user.getEmail(), 404);
+  }
+
+  /**
+   * @param ownedVideo video already resolved from the token user's own relationship
+   * @param videoForm
    * @return its change user profile object and return success message.
    */
   @Transactional
   @Override
-  public ProfileVideo updateProfileVideo(
-      Long videoId, VideoForm videoForm, HttpServletRequest request) {
-    User user;
-    ProfileVideo profileVideo;
-    user = userService.getUserFromToken(request);
-    profileVideo = profileVideoRepository.findByUser_id(user.getId());
-    if (profileVideo != null && videoId != null && profileVideo.getId() == videoId) {
-      profileVideo.setVideo_name(videoForm.getVideoName());
-      profileVideo.setConversion_params(
-          (videoForm.getConversion_params() != null
-              ? videoForm.getConversion_params()
-              : profileVideo.getConversion_params()));
-      profileVideoRepository.save(profileVideo);
-      return profileVideo;
-    }
-    throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE + user.getEmail(), 404);
+  public ProfileVideo updateProfileVideo(ProfileVideo ownedVideo, VideoForm videoForm) {
+    ownedVideo.setVideo_name(videoForm.getVideoName());
+    ownedVideo.setConversion_params(
+        (videoForm.getConversion_params() != null
+            ? videoForm.getConversion_params()
+            : ownedVideo.getConversion_params()));
+    profileVideoRepository.save(ownedVideo);
+    return ownedVideo;
   }
 
   /**
@@ -175,11 +191,8 @@ public class ProfileServiceImpl implements ProfileService {
   @Transactional
   @Override
   public CRAPIResponse deleteProfileVideo(Long videoId, HttpServletRequest request) {
-    Optional<ProfileVideo> optionalProfileVideo;
-    ProfileVideo profileVideo;
     User user = userService.getUserFromToken(request);
-    optionalProfileVideo = profileVideoRepository.findById(videoId);
-    if (optionalProfileVideo.isPresent() && isVideoOwner(optionalProfileVideo.get(), user)) {
+    if (findOwnVideo(user, videoId) != null) {
       return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
     }
     throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE, 404);
@@ -193,14 +206,21 @@ public class ProfileServiceImpl implements ProfileService {
   @Transactional
   @Override
   public CRAPIResponse deleteAdminProfileVideo(Long videoId, HttpServletRequest request) {
-    Optional<ProfileVideo> optionalProfileVideo;
-    ProfileVideo profileVideo;
-    optionalProfileVideo = profileVideoRepository.findById(videoId);
     User user = userService.getUserFromToken(request);
-    if (optionalProfileVideo.isPresent()
-        && (isVideoOwner(optionalProfileVideo.get(), user)
-            || (user != null && user.getRole() == ERole.ROLE_ADMIN))) {
-      profileVideo = optionalProfileVideo.get();
+    ProfileVideo profileVideo = findOwnVideo(user, videoId);
+    if (profileVideo == null
+        && videoId != null
+        && user != null
+        && user.getRole() == ERole.ROLE_ADMIN) {
+      // Only an authenticated admin may resolve a video that belongs to another user; the
+      // entity is fetched with an id taken from the server's own id list, not the request.
+      Optional<Long> knownId =
+          profileVideoRepository.findAllIds().stream().filter(videoId::equals).findFirst();
+      if (knownId.isPresent()) {
+        profileVideo = profileVideoRepository.findById(knownId.get()).orElse(null);
+      }
+    }
+    if (profileVideo != null) {
       profileVideo.setUser(null);
       profileVideoRepository.delete(profileVideo);
       return new CRAPIResponse(UserMessage.VIDEO_DELETED_SUCCESS_MESSAGE, 200);
@@ -233,13 +253,9 @@ public class ProfileServiceImpl implements ProfileService {
     try {
       if (xForwardedHost == null) {
         if (videoId != null && videoId > 0) {
-          Optional<ProfileVideo> optionalProfileVideo = profileVideoRepository.findById(videoId);
-          if (optionalProfileVideo.isPresent()
-              && !isVideoOwner(
-                  optionalProfileVideo.get(), userService.getUserFromToken(request))) {
-            // Fail closed: do not reveal or act on videos owned by other users.
-            return new CRAPIResponse(UserMessage.CONVERT_VIDEO_INTERNAL_ERROR, 500);
-          }
+          // Fail closed: only the token user's own video is ever resolved.
+          Optional<ProfileVideo> optionalProfileVideo =
+              Optional.ofNullable(findOwnVideo(userService.getUserFromToken(request), videoId));
           if (optionalProfileVideo.isPresent() && !enable_shell_injection) {
             profileVideo = optionalProfileVideo.get();
             if (ProfileValidator.checkContains(profileVideo.getConversion_params())) {

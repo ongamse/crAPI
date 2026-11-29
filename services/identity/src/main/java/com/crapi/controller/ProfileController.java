@@ -96,7 +96,8 @@ public class ProfileController {
       @PathVariable("video_id") Long videoId,
       @RequestBody VideoForm videoForm,
       HttpServletRequest request) {
-    ProfileVideo profileVideo = profileService.updateProfileVideo(videoId, videoForm, request);
+    ProfileVideo ownedVideo = profileService.getOwnedProfileVideo(videoId, request);
+    ProfileVideo profileVideo = profileService.updateProfileVideo(ownedVideo, videoForm);
     if (profileVideo != null) return ResponseEntity.status(HttpStatus.OK).body(profileVideo);
     else
       return ResponseEntity.status(HttpStatus.NO_CONTENT)

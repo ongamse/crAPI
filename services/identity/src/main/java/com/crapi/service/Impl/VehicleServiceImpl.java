@@ -150,12 +150,20 @@ public class VehicleServiceImpl implements VehicleService {
     Random random = new Random();
     User requestUser = userService.getUserFromToken(request);
     try {
-      vehicleDetails = vehicleDetailsRepository.findByUuid(carId);
-      if (vehicleDetails != null
-          && vehicleDetails.getOwner() != null
-          && requestUser != null
-          && vehicleDetails.getOwner().getId() != null
-          && vehicleDetails.getOwner().getId().equals(requestUser.getId())) {
+      // Resolve the vehicle from the token user's own vehicles; carId only selects among them.
+      if (requestUser != null && requestUser.getId() != null && carId != null) {
+        List<VehicleDetails> ownVehicles =
+            vehicleDetailsRepository.findAllByOwner_id(requestUser.getId());
+        if (ownVehicles != null) {
+          for (VehicleDetails ownVehicle : ownVehicles) {
+            if (carId.equals(ownVehicle.getUuid())) {
+              vehicleDetails = ownVehicle;
+              break;
+            }
+          }
+        }
+      }
+      if (vehicleDetails != null && vehicleDetails.getOwner() != null) {
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));
         if (vehicleDetails.getOwner() != null) {
