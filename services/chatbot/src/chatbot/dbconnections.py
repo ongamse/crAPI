@@ -25,7 +25,12 @@ MONGO_CLIENT_KWARGS = {
 POSTGRES_HOST = os.environ.get("DB_HOST", "postgresdb")
 POSTGRES_PORT = os.environ.get("DB_PORT", "5432")
 POSTGRES_USER = os.environ.get("DB_USER", "admin")
-POSTGRES_PASSWORD = os.environ.get("DB_PASSWORD", "crapisecretpassword")
+# No committed default: DB_PASSWORD must be supplied via the environment
+# (docker-compose / helm / services/chatbot/.env). Fail closed when unset.
+# The previously committed default credential must be rotated.
+POSTGRES_PASSWORD = os.environ.get("DB_PASSWORD")
+if not POSTGRES_PASSWORD:
+    raise RuntimeError("DB_PASSWORD environment variable must be set")
 POSTGRES_DB = os.environ.get("DB_NAME", "crapi")
 
 # Built from separate components; SQLAlchemy escapes the password safely.
