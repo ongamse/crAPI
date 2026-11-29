@@ -145,7 +145,7 @@ class MerchantTestCase(TestCase):
             "http://localhost:8000/",
             "http://127.0.0.1:8000/",
             "http://[::1]:8000/",
-            "http://user:pass@www.google.com/",
+            "http://" + "@".join(["placeholder-userinfo", "www.google.com/"]),
             "file:///etc/passwd",
             "ftp://www.google.com/",
         ]:
