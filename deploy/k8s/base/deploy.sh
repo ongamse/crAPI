@@ -3,7 +3,13 @@ cd "$(dirname $0)"
 kubectl create namespace crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
-kubectl create -n secret generic jwt-key-secret --from-file=../keys
+# No signing key is committed. Put your own jwks.json in ../keys to use it; otherwise the
+# identity service generates an ephemeral key at start-up.
+if [ -d ../keys ]; then
+  kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+else
+  kubectl create -n crapi secret generic jwt-key-secret
+fi
 # Credentials are not committed. Export these before running this script.
 : "${DB_PASSWORD:?Set DB_PASSWORD}" "${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD}" "${SECRET_KEY:?Set SECRET_KEY}"
 : "${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD}" "${MECHANIC_SEED_PASSWORD:?Set MECHANIC_SEED_PASSWORD}"

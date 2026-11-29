@@ -4,9 +4,12 @@ set -e
 if [ -f /app/keys/jwks.json ]; then
   echo "Loading JWKS key file /app/keys/jwks.json"
   JWKS=$(openssl base64 -in /app/keys/jwks.json -A)
-else
-  echo "Loading default JWKS file."
-  JWKS=$(openssl base64 -in /app/default_jwks.json -A)
+elif [ -z "$JWKS" ]; then
+  # No signing key is committed or baked into the image. The identity service
+  # generates an ephemeral RSA key at start-up; mount /app/keys/jwks.json (or set
+  # JWKS to the base64 encoded JWKS json) to use a persistent key.
+  echo "No JWKS key supplied, an ephemeral signing key will be generated."
+  JWKS=""
 fi
 
 # No TLS key material is committed or baked into the image. When TLS is enabled,
@@ -34,6 +37,6 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   fi
 fi
 
-java -jar /app/identity-service-1.0-SNAPSHOT.jar --app.jwksJson=$JWKS
+java -jar /app/identity-service-1.0-SNAPSHOT.jar "--app.jwksJson=$JWKS"
 
 exec "$@"
