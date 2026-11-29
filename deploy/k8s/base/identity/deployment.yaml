@@ -21,8 +21,10 @@ spec:
             - "postgresdb"
       volumes:
         - name: jwt-key-secret
-          secret:
-            secretName: crapi-jwt-keys
+          projected:
+            sources:
+              - secret:
+                  name: crapi-jwt-keys
       containers:
         - name: crapi-identity
           image: crapi/crapi-identity:latest
