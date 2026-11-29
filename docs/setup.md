@@ -5,6 +5,8 @@ Setup | crAPI
 
 ## Docker and docker compose
 
+> **Note**: Passwords are not shipped in the repository. Before starting, set `DB_PASSWORD`, `API_GATEWAY_PASSWORD` and `MECHANIC_SEED_PASSWORD` in the **.env** file next to `docker-compose.yml` (or in the environment), for example with `openssl rand -hex 16`. For Helm, pass `postgresdb.config.postgresPassword`, `mongodb.config.mongoPassword`, `workshop.config.secretKey`, `workshop.config.mechanicSeedPassword` and `apiGatewayPassword` with `--set`. For the plain Kubernetes manifests, export `DB_PASSWORD`, `MONGO_DB_PASSWORD`, `SECRET_KEY`, `API_GATEWAY_PASSWORD` and `MECHANIC_SEED_PASSWORD` before running `deploy.sh`.
+
 You'll need to have Docker and docker-compose installed and running on your host system. Also, the version of docker-compose should be `1.27.0` or above. Check your docker-compose version using:
 ```
 docker compose version

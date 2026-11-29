@@ -55,22 +55,29 @@ def create_products():
 
 
 def create_mechanics():
+    from django.core.exceptions import ImproperlyConfigured
     from crapi.user.models import User, UserDetails
     from crapi.mechanic.models import Mechanic
+
+    mechanic_password = settings.MECHANIC_SEED_PASSWORD
+    if not mechanic_password:
+        raise ImproperlyConfigured(
+            "Set the MECHANIC_SEED_PASSWORD environment variable to seed mechanics"
+        )
 
     mechanic_details_all = [
         {
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": mechanic_password,
             "mechanic_code": "TRAC_JHN",
         },
         {
             "name": "James",
             "email": "james@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": mechanic_password,
             "mechanic_code": "TRAC_JME",
         },
     ]

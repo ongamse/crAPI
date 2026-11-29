@@ -73,7 +73,10 @@ MECHANIC_API_ALLOWED_HOSTS = [
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
+
+# Password for the seeded mechanic accounts; mechanics are not seeded when unset.
+MECHANIC_SEED_PASSWORD = os.environ.get("MECHANIC_SEED_PASSWORD")
 
 # Application definition
 

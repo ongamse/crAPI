@@ -42,6 +42,13 @@ mkdir /opt/crapi
 cp "$MOUNT_DIR/deploy/docker/docker-compose.yml" /opt/crapi \
     && sed -i /opt/crapi/docker-compose.yml \
     -e 's/${LISTEN_IP:-127\.0\.0\.1}:8888:80/80:80/; s/${LISTEN_IP:-127\.0\.0\.1}:8025:8025/8025:8025/'
+# Generate credentials for this install (not stored in the repository)
+{
+    echo "DB_PASSWORD=$(openssl rand -hex 16)"
+    echo "API_GATEWAY_PASSWORD=$(openssl rand -hex 16)"
+    echo "MECHANIC_SEED_PASSWORD=$(openssl rand -hex 16)"
+} > /opt/crapi/.env
+chmod 600 /opt/crapi/.env
 cp "$MOUNT_DIR/deploy/vagrant/crapi.service" /etc/systemd/system/ \
     && systemctl daemon-reload \
     && systemctl enable crapi.service
