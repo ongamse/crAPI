@@ -42,8 +42,10 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      rejectLineBreaks(sendMail, "recipient");
+      rejectLineBreaks(subject, "subject");
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = InternetAddress.parse(sendMail, true);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -67,19 +69,25 @@ public class SMTPMailServer {
 
       Message msg = new MimeMessage(session);
 
-      msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
+      String from = mailhogConfiguration.getFrom();
+      rejectLineBreaks(from, "from");
+      msg.setFrom(new InternetAddress(from, false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
-      MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
-
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
+    }
+  }
+
+  /** Reject CR/LF in values placed into mail headers to prevent header injection. */
+  private static void rejectLineBreaks(String value, String field) {
+    if (value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0)) {
+      throw new IllegalArgumentException("Illegal line break in mail " + field);
     }
   }
 }
