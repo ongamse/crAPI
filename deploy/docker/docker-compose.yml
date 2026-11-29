@@ -133,6 +133,8 @@ services:
       - SECRET_KEY=crapi
       # Comma separated origins allowed cross-origin access (empty = same-origin only)
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
+      # Extra comma separated hostnames accepted in the Host header (built-in defaults cover compose/localhost)
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in .env or the environment}
       - MECHANIC_SEED_PASSWORD=${MECHANIC_SEED_PASSWORD:?Set MECHANIC_SEED_PASSWORD in .env or the environment}

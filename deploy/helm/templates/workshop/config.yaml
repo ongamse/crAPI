@@ -27,3 +27,4 @@ data:
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
     CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | default "" | quote }}
+    ALLOWED_HOSTS: {{ printf "%s,%s" .Values.workshop.service.name (.Values.allowedHosts | default "") | quote }}

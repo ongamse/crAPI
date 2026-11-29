@@ -61,7 +61,25 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (guards against DNS rebinding / Host header attacks).
+# The defaults cover local access, the container health check and the in-cluster
+# service names used by the shipped docker-compose / k8s / helm deployments. Set
+# ALLOWED_HOSTS (comma separated hostnames, ports are ignored) to add the public
+# hostnames the service is reached by. Wildcard entries are ignored.
+DEFAULT_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    "workshop",
+    ".svc.cluster.local",
+]
+ALLOWED_HOSTS = DEFAULT_ALLOWED_HOSTS + [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*" and host.strip() not in DEFAULT_ALLOWED_HOSTS
+]
 
 # Extra hosts (comma separated hostnames) that the contact_mechanic feature may
 # call besides the host serving the request, e.g. external mechanic services.

@@ -19,6 +19,9 @@ jwtExpiration: 604800000
 # Comma separated origins (scheme://host[:port]) allowed to call identity/workshop
 # cross-origin. Empty means same-origin only; wildcards are ignored.
 corsAllowedOrigins: ""
+# Extra comma separated hostnames accepted in the workshop Host header. The workshop
+# service name, localhost and in-cluster names are always allowed; wildcards are ignored.
+allowedHosts: ""
 openAIApiKey: ""
 logLevel: INFO
 

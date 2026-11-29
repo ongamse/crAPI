@@ -15,3 +15,5 @@ data:
     MONGO_DB_USER: admin
     MONGO_DB_NAME: crapi
     SERVER_PORT: "8000"
+    # Extra comma separated hostnames accepted in the Host header (defaults cover crapi-workshop/localhost)
+    ALLOWED_HOSTS: ""
