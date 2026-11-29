@@ -18,6 +18,7 @@ contains all the views related to Mechanic
 import os
 import bcrypt
 import re
+import stat
 from urllib.parse import unquote
 from django.template.loader import get_template
 from xhtml2pdf import pisa
@@ -397,19 +398,26 @@ class DownloadReportView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         # The request value is only compared against the server-side listing
-        # of the reports directory; the path is built from the listed name.
-        report_path = find_report_file(filename_from_user)
-        if report_path is None:
+        # of the reports directory; the file is opened once, relative to the
+        # directory descriptor, using the listed name (no check-then-open).
+        try:
+            report_file = open_report_file(filename_from_user)
+        except FileNotFoundError:
             return Response(
                 {"message": f"File not found at '{filename_from_user}'."},
                 status=status.HTTP_404_NOT_FOUND
             )
-        if os.path.isfile(report_path):
-            return FileResponse(open(report_path, 'rb'))
-        return Response(
-            {"message": f"'{filename_from_user}' is not a file."},
-            status=status.HTTP_403_FORBIDDEN
-        )
+        except (NotADirectoryError, PermissionError):
+            return Response(
+                {"message": f"'{filename_from_user}' is not a file."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        if report_file is None:
+            return Response(
+                {"message": f"'{filename_from_user}' is not a file."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        return FileResponse(report_file)
 
 
 def is_plain_report_name(filename: str) -> bool:
@@ -429,21 +437,45 @@ def reports_directory() -> str:
     return os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
 
 
-def find_report_file(requested_name: str):
+def open_report_file(requested_name: str):
     """
-    Looks the requested name up in the reports directory listing and returns
-    the path built from the server-side directory entry, or None when no
-    such entry exists. Request data never reaches a path-building call.
+    Opens the report whose name equals the requested name in the reports
+    directory and returns it as a binary file object. The request value is
+    only compared against the server-side directory listing; the file is
+    opened once, relative to the directory descriptor, using the listed
+    entry name, and its type is checked on the opened descriptor (no
+    check-then-open race).
+
+    Raises FileNotFoundError when no such entry exists. Returns None when the
+    entry is not a regular file.
     """
-    reports_dir = reports_directory()
     try:
-        entries = os.listdir(reports_dir)
-    except OSError:
-        return None
-    for entry in entries:
-        if entry == requested_name:
-            return os.path.join(reports_dir, entry)
-    return None
+        dir_fd = os.open(reports_directory(), os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as exc:
+        raise FileNotFoundError(requested_name) from exc
+    try:
+        entry_name = next(
+            (entry for entry in os.listdir(dir_fd) if entry == requested_name),
+            None,
+        )
+        if entry_name is None:
+            raise FileNotFoundError(requested_name)
+        file_fd = os.open(
+            entry_name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dir_fd
+        )
+    finally:
+        os.close(dir_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            os.close(file_fd)
+            return None
+        return os.fdopen(file_fd, "rb")
+    except BaseException:
+        try:
+            os.close(file_fd)
+        except OSError:
+            pass
+        raise
 
 
 def validate_filename(input: str) -> bool:
