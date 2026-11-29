@@ -538,11 +538,11 @@ public class UserServiceImpl implements UserService {
       changePhoneRequest.setOldPhone(changePhoneForm.getOld_number());
       changePhoneRequest.setNewPhone(changePhoneForm.getNew_number());
     }
-    changePhoneForm.setOtp(otp);
     changePhoneRepository.save(changePhoneRequest);
+    // Mail body uses the server generated OTP and the authenticated user's stored number.
     smtpMailServer.sendMail(
         user.getEmail(),
-        MailBody.changeMailBody(changePhoneForm),
+        MailBody.changePhoneMailBody(user.getNumber(), changePhoneRequest.getNewPhone(), otp),
         "crAPI: Change Phone Number OTP");
 
     return new CRAPIResponse(

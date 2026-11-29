@@ -18,7 +18,6 @@ import com.crapi.entity.Otp;
 import com.crapi.entity.UserDetails;
 import com.crapi.entity.VehicleDetails;
 import com.crapi.model.ChangeEmailForm;
-import com.crapi.model.ChangePhoneForm;
 import org.springframework.web.util.HtmlUtils;
 
 public class MailBody {
@@ -106,22 +105,41 @@ public class MailBody {
   }
 
   /**
-   * @param changePhoneRequest
+   * Rebuilds a phone number / OTP value from an allowlist of characters (digits and common phone
+   * punctuation) so no markup characters can ever reach the mail body.
+   */
+  private static String phoneSafe(String value) {
+    StringBuilder safe = new StringBuilder();
+    if (value != null) {
+      for (int i = 0; i < value.length(); i++) {
+        char c = value.charAt(i);
+        if ((c >= '0' && c <= '9') || c == '+' || c == '-' || c == ' ' || c == '(' || c == ')') {
+          safe.append(c);
+        }
+      }
+    }
+    return HtmlUtils.htmlEscape(safe.toString());
+  }
+
+  /**
+   * @param oldNumber the user's current phone number, as stored for the authenticated user
+   * @param newNumber the requested new phone number
+   * @param otp the server generated one time password
    * @return Mail Body, for Change Phone number.
    */
-  public static String changeMailBody(ChangePhoneForm changePhoneRequest) {
+  public static String changePhoneMailBody(String oldNumber, String newNumber, String otp) {
     String msgBody =
         "<html><body>"
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi"
             + "<font>,"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>We received a request to change your account phone Number. The previous number is: </font><font face='calibri' font color='#0000ff'><b>"
-            + HtmlUtils.htmlEscape(String.valueOf(changePhoneRequest.getOld_number()))
+            + phoneSafe(oldNumber)
             + "</b></font>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'> and the new one is: <b>"
-            + HtmlUtils.htmlEscape(String.valueOf(changePhoneRequest.getNew_number()))
+            + phoneSafe(newNumber)
             + "</b></font></p>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'>To complete the process, please use the following otp: <b>"
-            + HtmlUtils.htmlEscape(String.valueOf(changePhoneRequest.getOtp()))
+            + phoneSafe(otp)
             + "</b>"
             + "<br>"
             + "<br>"
