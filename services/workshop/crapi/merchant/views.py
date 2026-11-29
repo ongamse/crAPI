@@ -42,9 +42,11 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 logger = logging.getLogger()
 
 _ALLOWED_MECHANIC_API_SCHEMES = ("http", "https")
-# Only visible ASCII after "Bearer " so CR/LF or other control characters can
-# never be forwarded into the outbound Authorization header.
-_BEARER_AUTHORIZATION_RE = re.compile(r"Bearer [\x21-\x7e]+")
+# Strict "Bearer <token>" shape: a bounded run of RFC 6750 token characters
+# (JWT base64url / dot alphabet, plus "@" for email-subject tokens used by the
+# test auth mock). No whitespace, CR/LF or other control characters, so only a
+# well-formed token can ever be placed in the outbound Authorization header.
+_BEARER_TOKEN_RE = re.compile(r"Bearer (?P<token>[A-Za-z0-9._~+/@=-]{1,4096})")
 _ALWAYS_BLOCKED_NETWORKS = (
     ipaddress.ip_network("169.254.0.0/16"),
     ipaddress.ip_network("fe80::/10"),
@@ -203,8 +205,10 @@ class ContactMechanicView(APIView):
                 {"message": url_error}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        authorization = request.META.get("HTTP_AUTHORIZATION", "")
-        if not _BEARER_AUTHORIZATION_RE.fullmatch(authorization):
+        token_match = _BEARER_TOKEN_RE.fullmatch(
+            request.META.get("HTTP_AUTHORIZATION", "")
+        )
+        if token_match is None:
             log_error(
                 request.path,
                 request.data,
@@ -216,6 +220,8 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        outbound_authorization = f"Bearer {token_match.group('token')}"
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {mechanic_api_url}")
@@ -223,7 +229,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     mechanic_api_url,
                     params=request_data,
-                    headers={"Authorization": authorization},
+                    headers={"Authorization": outbound_authorization},
                     verify=settings.OUTBOUND_TLS_VERIFY,
                     allow_redirects=False,
                 )
