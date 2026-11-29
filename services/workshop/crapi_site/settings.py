@@ -256,6 +256,10 @@ IDENTITY_LOGIN = "http://{}/identity/api/auth/login".format(
 IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
+# Outbound HTTPS certificate validation is always on. Set TLS_CA_BUNDLE to the
+# path of a PEM CA bundle to trust internal / self-signed CAs; otherwise the
+# default requests CA store is used.
+OUTBOUND_TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(

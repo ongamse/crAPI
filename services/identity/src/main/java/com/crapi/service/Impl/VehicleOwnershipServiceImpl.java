@@ -19,19 +19,24 @@ import com.crapi.repository.*;
 import com.crapi.service.UserService;
 import com.crapi.service.VehicleOwnershipService;
 import com.crapi.utils.SMTPMailServer;
-import java.security.KeyManagementException;
-import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.util.*;
 import javax.net.ssl.SSLContext;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.hc.client5.http.classic.HttpClient;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
-import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
-import org.apache.http.conn.ssl.TrustAllStrategy;
-import org.apache.http.conn.ssl.TrustStrategy;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
+import org.apache.hc.core5.ssl.SSLContexts;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -64,19 +69,43 @@ public class VehicleOwnershipServiceImpl implements VehicleOwnershipService {
   @Value("${api.gateway.password}")
   private String apiGatewayPassword;
 
-  public RestTemplate restTemplate()
-      throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {
+  // Optional PEM file with the CA certificate(s) that sign the API gateway certificate.
+  // When empty the JVM default trust store is used. Validation always stays on.
+  @Value("${api.gateway.ca-bundle:}")
+  private String apiGatewayCaBundle;
+
+  private SSLContext gatewaySslContext() throws GeneralSecurityException, IOException {
+    if (apiGatewayCaBundle == null || apiGatewayCaBundle.isBlank()) {
+      return SSLContexts.createSystemDefault();
+    }
+    KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+    trustStore.load(null, null);
+    try (InputStream in = Files.newInputStream(Path.of(apiGatewayCaBundle))) {
+      Collection<? extends Certificate> certificates =
+          CertificateFactory.getInstance("X.509").generateCertificates(in);
+      if (certificates.isEmpty()) {
+        throw new CertificateException("No certificates found in " + apiGatewayCaBundle);
+      }
+      int index = 0;
+      for (Certificate certificate : certificates) {
+        trustStore.setCertificateEntry("api-gateway-ca-" + index++, certificate);
+      }
+    }
+    return SSLContexts.custom().loadTrustMaterial(trustStore, null).build();
+  }
+
+  public RestTemplate restTemplate() throws GeneralSecurityException, IOException {
     RestTemplateBuilder builder = new RestTemplateBuilder();
-    TrustStrategy allTrustStrategy = new TrustAllStrategy();
-    SSLContext sslContext =
-        org.apache.http.ssl.SSLContexts.custom().loadTrustMaterial(null, allTrustStrategy).build();
-    SSLConnectionSocketFactory csf =
-        new SSLConnectionSocketFactory(sslContext, NoopHostnameVerifier.INSTANCE);
+    SSLContext sslContext = gatewaySslContext();
+    // The default hostname verifier is kept: the gateway host name must match its certificate.
+    PoolingHttpClientConnectionManager connectionManager =
+        PoolingHttpClientConnectionManagerBuilder.create()
+            .setSSLSocketFactory(
+                SSLConnectionSocketFactoryBuilder.create().setSslContext(sslContext).build())
+            .build();
     CloseableHttpClient httpClient =
-        HttpClients.custom().setSSLSocketFactory(csf).setSSLContext(sslContext).build();
-    builder =
-        builder.requestFactory(
-            () -> new HttpComponentsClientHttpRequestFactory((HttpClient) httpClient));
+        HttpClients.custom().setConnectionManager(connectionManager).build();
+    builder = builder.requestFactory(() -> new HttpComponentsClientHttpRequestFactory(httpClient));
 
     // Add basic auth header
     builder = builder.basicAuthentication(apiGatewayUsername, apiGatewayPassword);

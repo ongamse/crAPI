@@ -12,6 +12,9 @@ apiGatewayServiceInstall: true
 # --set workshop.config.secretKey=... --set apiGatewayPassword=... --set workshop.config.mechanicSeedPassword=...
 apiGatewayPassword: ""
 tlsEnabled: false
+# Optional in-container path of a PEM CA bundle used to validate outbound HTTPS
+# (API gateway, identity). Empty means the default trust store; validation is always on.
+tlsCaBundle: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO

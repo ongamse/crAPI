@@ -42,6 +42,8 @@ services:
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in .env or the environment}
+      # Optional in-container path of a PEM CA bundle that signs the API gateway certificate
+      - API_GATEWAY_CA_BUNDLE=${API_GATEWAY_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
       - TLS_KEYSTORE=classpath:certs/server.p12
@@ -129,6 +131,8 @@ services:
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in .env or the environment}
       - MECHANIC_SEED_PASSWORD=${MECHANIC_SEED_PASSWORD:?Set MECHANIC_SEED_PASSWORD in .env or the environment}
+      # Optional in-container path of a PEM CA bundle for outbound HTTPS (identity, API gateway)
+      - TLS_CA_BUNDLE=${TLS_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key

@@ -216,6 +216,30 @@ class MerchantTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
 
+    @override_settings(
+        MECHANIC_API_ALLOWED_HOSTS=["www.google.com"],
+        OUTBOUND_TLS_VERIFY="/etc/ssl/certs/ca-bundle.pem",
+    )
+    def test_contact_mechanic_validates_certificate(self):
+        """
+        the outbound request must validate the server certificate, using the
+        configured CA bundle
+        :return: None
+        """
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            mock_get.call_args.kwargs["verify"], "/etc/ssl/certs/ca-bundle.pem"
+        )
+
     @override_settings(MECHANIC_API_ALLOWED_HOSTS=["www.google.com"])
     def test_repeat_missing_request(self):
         """
