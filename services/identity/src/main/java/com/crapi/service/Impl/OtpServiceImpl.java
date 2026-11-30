@@ -26,6 +26,8 @@ import com.crapi.repository.OtpRepository;
 import com.crapi.repository.UserRepository;
 import com.crapi.service.OtpService;
 import com.crapi.utils.MailBody;
+import com.crapi.utils.MailMessage;
+import com.crapi.utils.MailTemplate;
 import com.crapi.utils.OTPGenerator;
 import com.crapi.utils.SMTPMailServer;
 import jakarta.transaction.Transactional;
@@ -154,8 +156,9 @@ public class OtpServiceImpl implements OtpService {
         // Save otp details in Database.
         otpRepository.save(checkOtpEnteryForUser);
         // Sent OTP mail to user email address.
-        smtpMailServer.sendMail(
-            user.getEmail(), MailBody.otpMailBody(checkOtpEnteryForUser), "crAPI OTP");
+        MailMessage.of(
+                MailTemplate.OTP, user.getEmail(), MailBody.otpMailBody(checkOtpEnteryForUser))
+            .ifPresent(smtpMailServer::sendMail);
         return new CRAPIResponse(UserMessage.OTP_SEND_SUCCESS_ON_EMAIL + user.getEmail(), 200);
       }
       throw new RuntimeException();

@@ -24,6 +24,8 @@ import com.crapi.repository.*;
 import com.crapi.service.UserRegistrationService;
 import com.crapi.service.VehicleService;
 import com.crapi.utils.MailBody;
+import com.crapi.utils.MailMessage;
+import com.crapi.utils.MailTemplate;
 import com.crapi.utils.SMTPMailServer;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -105,14 +107,15 @@ public class UserRegistrationServiceImpl implements UserRegistrationService {
       // Creating User Vehicle
       vehicleDetails = vehicleService.createVehicle();
       if (vehicleDetails != null) {
-        smtpMailServer.sendMail(
-            user.getEmail(),
-            MailBody.signupMailBody(
-                vehicleDetails,
-                (userDetails != null && userDetails.getName() != null
-                    ? userDetails.getName()
-                    : "")),
-            "Welcome to crAPI");
+        MailMessage.of(
+                MailTemplate.SIGNUP_WELCOME,
+                user.getEmail(),
+                MailBody.signupMailBody(
+                    vehicleDetails,
+                    (userDetails != null && userDetails.getName() != null
+                        ? userDetails.getName()
+                        : "")))
+            .ifPresent(smtpMailServer::sendMail);
         return new CRAPIResponse(UserMessage.SIGN_UP_SUCCESS_MESSAGE, 200);
       }
       throw new EntityNotFoundException(

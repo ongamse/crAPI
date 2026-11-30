@@ -25,6 +25,7 @@ import com.crapi.model.ForgetPassword;
 import com.crapi.model.OtpForm;
 import com.crapi.repository.OtpRepository;
 import com.crapi.repository.UserRepository;
+import com.crapi.utils.MailMessage;
 import com.crapi.utils.SMTPMailServer;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
@@ -204,7 +205,7 @@ public class OtpServiceImplTest {
     Mockito.when(otpRepository.findByUser(user)).thenReturn(otp);
     Mockito.doNothing()
         .when(smtpMailServer)
-        .sendMail(Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        .sendMail(Mockito.any(MailMessage.class));
     CRAPIResponse crapiAPIResponse = otpService.generateOtp(getDummyForgetPassword());
     Mockito.verify(otpRepository, Mockito.times(1)).save(Mockito.any());
     Assertions.assertEquals(expectedMessage, crapiAPIResponse.getMessage());
@@ -220,7 +221,7 @@ public class OtpServiceImplTest {
     Mockito.when(otpRepository.findByUser(user)).thenReturn(null);
     Mockito.doNothing()
         .when(smtpMailServer)
-        .sendMail(Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        .sendMail(Mockito.any(MailMessage.class));
     CRAPIResponse crapiAPIResponse = otpService.generateOtp(getDummyForgetPassword());
     Mockito.verify(otpRepository, Mockito.times(1)).save(Mockito.any());
     Assertions.assertEquals(expectedMessage, crapiAPIResponse.getMessage());

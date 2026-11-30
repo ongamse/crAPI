@@ -43,6 +43,11 @@ public class MailBody {
     return sb.toString();
   }
 
+  /** HTML-escapes any template parameter (null-safe) before it is substituted in a template. */
+  private static String esc(Object value) {
+    return HtmlUtils.htmlEscape(String.valueOf(value));
+  }
+
   /**
    * @param otp
    * @return Mail body for OTP
@@ -56,7 +61,7 @@ public class MailBody {
     body += "<tr>";
     body += "<td>Hi,</td>";
     body += "<td> </td>";
-    body += "<td>Your one time generated otp is: " + otp.getOtp() + "</td>";
+    body += "<td>Your one time generated otp is: " + esc(otp.getOtp()) + "</td>";
     body += "</tr>";
     body += "</table>";
     body += "</td>";
@@ -75,13 +80,13 @@ public class MailBody {
     String msgBody =
         "<html><body>"
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi "
-            + name
+            + esc(name)
             + "<font>,"
             + "<br><font face='calibri'><p style = 'font-size:15px; color:#000;'>We are glad to have you on-board. Your newly purchased vehiche details are provided below. Please add it on your crAPI dashboard.</p>"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>Your vehicle information is <b>VIN: </font><font face='calibri' font color='#0000ff'>"
-            + vehicleDetails.getVin()
+            + esc(vehicleDetails.getVin())
             + "</font></b> and <b>Pincode: <font face='calibri' font color='#0000ff'>"
-            + vehicleDetails.getPincode()
+            + esc(vehicleDetails.getPincode())
             + "</font></b></p>"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>We're here to help you build a relationship with your vehicles.</font></p>"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>Thank You & have a wonderful day !</font></p>"
@@ -141,7 +146,7 @@ public class MailBody {
             + HtmlUtils.htmlEscape(String.valueOf(changePhoneRequest.getNew_number()))
             + "</b></font></p>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'>To complete the process, please use the following otp: <b>"
-            + changePhoneRequest.getOtp()
+            + esc(changePhoneRequest.getOtp())
             + "</b>"
             + "<br>"
             + "<br>"
@@ -165,10 +170,10 @@ public class MailBody {
     String msgBody =
         "<html><body>"
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi "
-            + userdetails.getName()
+            + esc(userdetails.getName())
             + "<font>,"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>We received a request to unlock your account. Please provide the following code to unlock your account: <b>"
-            + userdetails.getUser().getCode()
+            + esc(userdetails.getUser().getCode())
             + "</b></font>"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>If you haven not sent a request to unlock your account, please ignore this message.</font></p>"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>Thank You & have a wonderful day !</font></p>"

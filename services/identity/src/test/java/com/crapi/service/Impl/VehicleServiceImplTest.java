@@ -31,6 +31,7 @@ import com.crapi.repository.VehicleDetailsRepository;
 import com.crapi.repository.VehicleLocationRepository;
 import com.crapi.repository.VehicleModelRepository;
 import com.crapi.service.UserService;
+import com.crapi.utils.MailMessage;
 import com.crapi.utils.ResourceAccessGuard;
 import com.crapi.utils.SMTPMailServer;
 import java.util.Arrays;
@@ -313,7 +314,7 @@ public class VehicleServiceImplTest {
     Mockito.when(vehicleDetailsRepository.findAll()).thenReturn(vehicleDetailsList);
     Mockito.doNothing()
         .when(smtpMailServer)
-        .sendMail(Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        .sendMail(Mockito.any(MailMessage.class));
     CRAPIResponse crapiAPIResponse = vehicleService.sendVehicleDetails(getDummyHttpRequest());
     Assertions.assertEquals(
         UserMessage.VEHICLE_DETAILS_SENT_TO_EMAIL, crapiAPIResponse.getMessage());

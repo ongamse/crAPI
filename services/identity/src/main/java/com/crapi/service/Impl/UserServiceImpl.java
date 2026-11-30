@@ -27,6 +27,8 @@ import com.crapi.repository.*;
 import com.crapi.service.UserService;
 import com.crapi.utils.EmailTokenGenerator;
 import com.crapi.utils.MailBody;
+import com.crapi.utils.MailMessage;
+import com.crapi.utils.MailTemplate;
 import com.crapi.utils.OTPGenerator;
 import com.crapi.utils.SMTPMailServer;
 import io.jsonwebtoken.io.IOException;
@@ -108,8 +110,9 @@ public class UserServiceImpl implements UserService {
       } else {
         if (user.isMfaRequired()) {
           UserDetails userDetails = userDetailsRepository.findByUser_id(user.getId());
-          smtpMailServer.sendMail(
-              user.getEmail(), MailBody.mfaMailBody(userDetails), "Unlock your account");
+          MailMessage.of(
+                  MailTemplate.MFA_UNLOCK, user.getEmail(), MailBody.mfaMailBody(userDetails))
+              .ifPresent(smtpMailServer::sendMail);
           jwtResponse.setMfaRequired(true);
           jwtResponse.setMessage(UserMessage.OTP_REQUIRED_MESSAGE);
           return ResponseEntity.status(HttpStatus.LOCKED).body(jwtResponse);
@@ -281,8 +284,11 @@ public class UserServiceImpl implements UserService {
     mailForm.setOld_email(savedRequest.getOldEmail());
     mailForm.setNew_email(savedRequest.getNewEmail());
     mailForm.setToken(token);
-    smtpMailServer.sendMail(
-        savedRequest.getNewEmail(), MailBody.changeMailBody(mailForm), "crAPI: Change Email Token");
+    MailMessage.of(
+            MailTemplate.CHANGE_EMAIL,
+            savedRequest.getNewEmail(),
+            MailBody.changeMailBody(mailForm))
+        .ifPresent(smtpMailServer::sendMail);
     return new CRAPIResponse(
         UserMessage.CHANGE_EMAIL_MESSAGE + changeEmailForm.getNew_email(), 200);
   }
@@ -546,10 +552,9 @@ public class UserServiceImpl implements UserService {
     }
     changePhoneForm.setOtp(otp);
     changePhoneRepository.save(changePhoneRequest);
-    smtpMailServer.sendMail(
-        user.getEmail(),
-        MailBody.changeMailBody(changePhoneForm),
-        "crAPI: Change Phone Number OTP");
+    MailMessage.of(
+            MailTemplate.CHANGE_PHONE, user.getEmail(), MailBody.changeMailBody(changePhoneForm))
+        .ifPresent(smtpMailServer::sendMail);
 
     return new CRAPIResponse(
         UserMessage.CHANGE_PHONE_MESSAGE + changePhoneForm.getNew_number(), 200);

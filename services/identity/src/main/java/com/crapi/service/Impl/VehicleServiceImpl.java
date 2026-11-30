@@ -26,6 +26,8 @@ import com.crapi.service.UserService;
 import com.crapi.service.VehicleService;
 import com.crapi.utils.GenerateVIN;
 import com.crapi.utils.MailBody;
+import com.crapi.utils.MailMessage;
+import com.crapi.utils.MailTemplate;
 import com.crapi.utils.ResourceAccessGuard;
 import com.crapi.utils.SMTPMailServer;
 import jakarta.servlet.http.HttpServletRequest;
@@ -220,12 +222,15 @@ public class VehicleServiceImpl implements VehicleService {
     if (vehicleDetails == null) {
       vehicleDetails = createVehicle();
     }
-    smtpMailServer.sendMail(
-        user.getEmail(),
-        MailBody.signupMailBody(
-            vehicleDetails,
-            (userDetails != null && userDetails.getName() != null ? userDetails.getName() : "")),
-        "Welcome to crAPI");
+    MailMessage.of(
+            MailTemplate.SIGNUP_WELCOME,
+            user.getEmail(),
+            MailBody.signupMailBody(
+                vehicleDetails,
+                (userDetails != null && userDetails.getName() != null
+                    ? userDetails.getName()
+                    : "")))
+        .ifPresent(smtpMailServer::sendMail);
     return new CRAPIResponse(UserMessage.VEHICLE_DETAILS_SENT_TO_EMAIL, 200);
   }
 

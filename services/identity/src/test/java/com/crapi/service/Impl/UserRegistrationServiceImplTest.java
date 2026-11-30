@@ -28,6 +28,7 @@ import com.crapi.repository.ProfileVideoRepository;
 import com.crapi.repository.UserDetailsRepository;
 import com.crapi.repository.UserRepository;
 import com.crapi.service.VehicleService;
+import com.crapi.utils.MailMessage;
 import com.crapi.utils.SMTPMailServer;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LogEvent;
@@ -112,11 +113,11 @@ public class UserRegistrationServiceImplTest {
     Mockito.when(vehicleService.createVehicle()).thenReturn(new VehicleDetails());
     Mockito.doNothing()
         .when(smtpMailServer)
-        .sendMail(Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        .sendMail(Mockito.any(MailMessage.class));
     Assertions.assertEquals(
         userRegistrationService.registerUser(signUpForm).getStatus(), HttpStatus.OK.value());
     Mockito.verify(smtpMailServer, Mockito.times(1))
-        .sendMail(Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        .sendMail(Mockito.any(MailMessage.class));
   }
 
   private SignUpForm getDummySignUpForm() {
