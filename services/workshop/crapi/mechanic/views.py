@@ -15,7 +15,9 @@
 """
 contains all the views related to Mechanic
 """
+import errno
 import os
+import stat
 import bcrypt
 import re
 from urllib.parse import unquote
@@ -405,12 +407,57 @@ class DownloadReportView(APIView):
                 {"message": f"File '{filename_from_user}' not found."},
                 status=status.HTTP_404_NOT_FOUND
             )
-        if not entry.is_file():
+        # Open once (no separate exists/isfile check), relative to the
+        # reports directory fd and without following symlinks, then validate
+        # the opened handle itself so there is no check-then-use gap.
+        try:
+            report_file = open_report_file(reports_dir, entry.name)
+        except (FileNotFoundError, NotADirectoryError):
+            return Response(
+                {"message": f"File '{filename_from_user}' not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                return Response(
+                    {"message": f"File '{filename_from_user}' not found."},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            raise
+        if report_file is None:
             return Response(
                 {"message": f"'{entry.name}' is not a file."},
                 status=status.HTTP_403_FORBIDDEN
             )
-        return FileResponse(open(entry.path, 'rb'))
+        return FileResponse(report_file)
+
+
+def open_report_file(reports_dir: str, name: str):
+    """
+    Opens reports_dir/name for reading in binary mode, relative to the
+    directory fd and refusing symlinks. Returns the file object, or None if
+    the opened handle is not a regular file. Raises OSError on open failure.
+    """
+    dir_fd = os.open(reports_dir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fd = os.open(
+            name,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+            dir_fd=dir_fd,
+        )
+    finally:
+        os.close(dir_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            return None
+        return os.fdopen(fd, 'rb')
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
 
 
 def is_plain_filename(filename: str) -> bool:
