@@ -238,7 +238,7 @@ class GetReportView(APIView):
             )
         serializer = MechanicServiceRequestSerializer(service_request)
         response_data = dict(serializer.data)
-        service_report_pdf(response_data, report_id)
+        service_report_pdf(response_data, service_request.id)
         return Response(response_data, status=status.HTTP_200_OK)
 
 
@@ -392,45 +392,59 @@ class DownloadReportView(APIView):
 
         filename_from_user = unquote(filename_from_user)
         reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
-        full_path = resolve_report_path(reports_dir, filename_from_user)
-        if full_path is None:
+        if not is_plain_filename(filename_from_user):
             return Response(
                 {"message": "Invalid input."},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        if os.path.exists(full_path) and os.path.isfile(full_path):
-            return FileResponse(open(full_path, 'rb'))
-        elif not os.path.exists(full_path):
+        # The path is taken from the server-side directory listing, never
+        # built from the request value: the request only selects an entry.
+        entry = find_report_entry(reports_dir, filename_from_user)
+        if entry is None:
             return Response(
-                {"message": f"File not found at '{full_path}'."},
+                {"message": f"File '{filename_from_user}' not found."},
                 status=status.HTTP_404_NOT_FOUND
             )
-        else:
+        if not entry.is_file():
             return Response(
-                {"message": f"'{full_path}' is not a file."},
+                {"message": f"'{entry.name}' is not a file."},
                 status=status.HTTP_403_FORBIDDEN
             )
+        return FileResponse(open(entry.path, 'rb'))
 
-def resolve_report_path(reports_dir: str, filename: str):
+
+def is_plain_filename(filename: str) -> bool:
     """
-    Resolves a user supplied report file name to a path confined to
-    reports_dir. Returns None if the name is not a plain file name or the
-    resolved path escapes reports_dir.
+    True only if filename is a single path component (no separators,
+    no NUL, not '.' or '..').
     """
-    if (
+    return not (
         not filename
         or filename in (".", "..")
         or "\x00" in filename
         or "/" in filename
         or "\\" in filename
         or os.path.basename(filename) != filename
-    ):
-        return None
+    )
+
+
+def find_report_entry(reports_dir: str, filename: str):
+    """
+    Looks up filename among the entries that actually exist in reports_dir
+    and returns the matching os.DirEntry (whose path is server-derived), or
+    None if there is no match or the entry resolves outside reports_dir.
+    """
     base_dir = os.path.realpath(reports_dir)
-    candidate = os.path.realpath(os.path.join(base_dir, filename))
-    if os.path.dirname(candidate) != base_dir:
+    if not os.path.isdir(base_dir):
         return None
-    return candidate
+    with os.scandir(base_dir) as entries:
+        for entry in entries:
+            if entry.name != filename:
+                continue
+            if os.path.dirname(os.path.realpath(entry.path)) != base_dir:
+                return None
+            return entry
+    return None
 
 
 def validate_filename(input: str) -> bool:
@@ -447,8 +461,12 @@ def service_report_pdf(response_data, report_id):
     """
     reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, 'reports'))
     os.makedirs(reports_dir, exist_ok=True)
-    report_filepath = resolve_report_path(reports_dir, f"report_{report_id}")
-    if report_filepath is None:
+    # report_id is the integer primary key of a ServiceRequest row; the file
+    # name is built only from that integer, under the fixed reports directory.
+    report_filepath = os.path.realpath(
+        os.path.join(reports_dir, "report_%d" % int(report_id))
+    )
+    if os.path.dirname(report_filepath) != reports_dir:
         raise ValueError("Invalid report id")
 
     template = get_template('service_report.html')
