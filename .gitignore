@@ -5,4 +5,11 @@ deploy/vagrant/.vagrant
 *.local
 services/chatbot/db
 services/certs/
+services/*/certs/server.key
+services/*/server.key
+services/*/certs/server.p12
+services/*/certs/server.keystore
+services/identity/src/main/resources/certs/server.key
+services/identity/src/main/resources/certs/server.p12
+services/identity/src/main/resources/certs/server.keystore
 docker-compose.local.yml

@@ -179,7 +179,17 @@ func main() {
 	http.HandleFunc("/v1/payment", GetPayMentInfo)
 	listen_addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Listening on %s", listen_addr)
-	err := http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	// The private key is not committed; the image generates one at build time and
+	// deployments may mount their own and point TLS_CERTIFICATE / TLS_KEY at it.
+	certificate := os.Getenv("TLS_CERTIFICATE")
+	if certificate == "" {
+		certificate = "server.crt"
+	}
+	key := os.Getenv("TLS_KEY")
+	if key == "" {
+		key = "server.key"
+	}
+	err := http.ListenAndServeTLS(listen_addr, certificate, key, nil)
 	if err != nil {
 		log.Fatal("ListenAndServe: ", err)
 	}

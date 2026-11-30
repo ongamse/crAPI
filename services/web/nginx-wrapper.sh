@@ -21,8 +21,20 @@ else
     export HTTP_PROTOCOL=http
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.conf.template
 fi
+# The private key is not shipped in the image. Mount it and set TLS_KEY (and optionally TLS_CERTIFICATE).
+export TLS_CERTIFICATE="${TLS_CERTIFICATE:-/app/certs/server.crt}"
+export TLS_KEY="${TLS_KEY:-/app/certs/server.key}"
+if [ "$HTTP_PROTOCOL" = "https" ] && { [ ! -r "$TLS_KEY" ] || [ ! -r "$TLS_CERTIFICATE" ]; }; then
+    echo "TLS is enabled but the certificate/key is not readable. Mount them and set TLS_CERTIFICATE/TLS_KEY, or set TLS_ENABLED=false."
+    exit 1
+fi
 ls -al /app/certs
 env
-envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
+envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE} ${TLS_CERTIFICATE} ${TLS_KEY}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
+if [ "$HTTP_PROTOCOL" != "https" ]; then
+    # Plain HTTP mode: drop the leading 443 server block, which needs the private key.
+    awk 'skip == 0 && $0 == "}" { skip = 1; next } skip == 1 { print }' /etc/nginx/conf.d/default.conf > /etc/nginx/conf.d/default.conf.http
+    mv /etc/nginx/conf.d/default.conf.http /etc/nginx/conf.d/default.conf
+fi
 openresty
 exec "$@"

@@ -46,6 +46,11 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
+  # The private key is never baked into the image; mount it and point TLS_KEY at it.
+  if [ ! -r "$TLS_KEY" ] || [ ! -r "$TLS_CERTIFICATE" ]; then
+    echo "TLS is enabled but the certificate/key is not readable. Mount them and set TLS_CERTIFICATE/TLS_KEY, or set TLS_ENABLED=false."
+    exit 1
+  fi
   # python3 manage.py runserver_plus --cert-file $TLS_CERTIFICATE --key-file $TLS_KEY --noreload 0.0.0.0:${SERVER_PORT}
   gunicorn --workers=1 --threads=20  --timeout 60 --bind 0.0.0.0:${SERVER_PORT} --certfile $TLS_CERTIFICATE --keyfile $TLS_KEY --log-level=debug crapi_site.wsgi
 else

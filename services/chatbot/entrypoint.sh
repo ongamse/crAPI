@@ -29,6 +29,11 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
+  # The private key is never baked into the image; mount it and point TLS_KEY at it.
+  if [ ! -r "$TLS_KEY" ] || [ ! -r "$TLS_CERTIFICATE" ]; then
+    echo "TLS is enabled but the certificate/key is not readable. Mount them and set TLS_CERTIFICATE/TLS_KEY, or set TLS_ENABLED=false."
+    exit 1
+  fi
   uvicorn chatbot.app:app --timeout-keep-alive 600 --host 0.0.0.0 --port ${SERVER_PORT} --ssl-certfile $TLS_CERTIFICATE --ssl-keyfile $TLS_KEY --log-level=debug
 else
   uvicorn chatbot.app:app --timeout-keep-alive 600 --host 0.0.0.0 --port ${SERVER_PORT} --log-level=debug

@@ -45,7 +45,7 @@ services:
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
-      - TLS_KEYSTORE=classpath:certs/server.p12
+      - TLS_KEYSTORE=${TLS_KEYSTORE:-classpath:certs/server.p12}
       - TLS_KEYSTORE_PASSWORD=passw0rd
       - TLS_KEY_PASSWORD=passw0rd
       - TLS_KEY_ALIAS=identity
