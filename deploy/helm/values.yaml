@@ -131,7 +131,8 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
+    # Supply at install time, e.g. --set workshop.config.secretKey=<value>
+    secretKey: ""
     filesLimit: 1000
     # Extra comma separated Host header values accepted by the workshop service
     extraAllowedHosts: ""

@@ -8,7 +8,7 @@ metadata:
 data:
     LOG_LEVEL: {{ .Values.logLevel | upper }}
     IDENTITY_SERVICE: {{ .Values.identity.service.name }}:{{ .Values.identity.port }}
-    SECRET_KEY: {{ .Values.workshop.config.secretKey }}
+    SECRET_KEY: {{ required "workshop.config.secretKey must be set" .Values.workshop.config.secretKey | quote }}
     DB_HOST: {{ .Values.postgresdb.service.name }}
     DB_USER: {{ .Values.postgresdb.config.postgresUser }}
     DB_PASSWORD: {{ required "postgresdb.config.postgresPassword must be set" .Values.postgresdb.config.postgresPassword | quote }}
