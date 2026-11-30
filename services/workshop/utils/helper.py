@@ -11,21 +11,34 @@ def basic_auth(username, password=""):
     return f"Basic {token}"
 
 
-# Bearer credential made of visible ASCII only (no CR/LF, spaces or other
-# control characters), safe to place in an outbound HTTP header.
-_BEARER_HEADER_RE = re.compile(r"Bearer [\x21-\x7e]+")
+# Bearer credential per RFC 6750 (token68): letters, digits and "-._~+/",
+# optionally followed by "=" padding. This covers JWTs and excludes CR/LF,
+# spaces and every other control or non-ASCII character.
+_BEARER_HEADER_RE = re.compile(r"Bearer ([A-Za-z0-9\-._~+/]+=*)")
+_BEARER_TOKEN_CHARS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/="
+)
 
 
 def get_safe_bearer_header(value):
     """
     Validate an Authorization header value taken from the request before it
     is forwarded in an outbound request (header injection guard).
+    The returned value is rebuilt from a fixed "Bearer " prefix and the token
+    characters that passed the allowlist; the raw input is never returned.
     :param value: raw Authorization header value
-    :returns the value if it is a well formed Bearer credential, else None
+    :returns rebuilt "Bearer <token>" string, or None if the value is not a
+        well formed Bearer credential
     """
-    if isinstance(value, str) and _BEARER_HEADER_RE.fullmatch(value):
-        return value
-    return None
+    if not isinstance(value, str):
+        return None
+    match = _BEARER_HEADER_RE.fullmatch(value)
+    if match is None:
+        return None
+    token = "".join(char for char in match.group(1) if char in _BEARER_TOKEN_CHARS)
+    if not token or token != match.group(1):
+        return None
+    return "Bearer " + token
 
 
 # Ranges that must never be reachable from a user-supplied outbound URL
