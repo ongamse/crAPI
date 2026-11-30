@@ -26,6 +26,7 @@ import com.crapi.service.UserService;
 import com.crapi.service.VehicleService;
 import com.crapi.utils.GenerateVIN;
 import com.crapi.utils.MailBody;
+import com.crapi.utils.ResourceAccessGuard;
 import com.crapi.utils.SMTPMailServer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
@@ -49,6 +50,8 @@ public class VehicleServiceImpl implements VehicleService {
   @Autowired UserService userService;
 
   @Autowired SMTPMailServer smtpMailServer;
+
+  @Autowired ResourceAccessGuard resourceAccessGuard;
 
   /**
    * @param vehicleForm
@@ -142,18 +145,13 @@ public class VehicleServiceImpl implements VehicleService {
    */
   @Transactional
   @Override
-  public VehicleLocationResponse getVehicleLocation(UUID carId, HttpServletRequest request) {
+  public VehicleLocationResponse getVehicleLocation(UUID carId, User user) {
     VehicleDetails vehicleDetails = null;
     VehicleLocationResponse vehicleLocationForm = null;
     UserDetails userDetails = null;
-    Random random = new Random();
     try {
-      User user = userService.getUserFromToken(request);
-      if (user == null) {
-        return null;
-      }
-      // Owner-scoped lookup: the query itself is constrained to the authenticated user.
-      vehicleDetails = vehicleDetailsRepository.findByUuidAndOwner_id(carId, user.getId());
+      // Ownership is decided centrally for the authenticated principal before any data is read.
+      vehicleDetails = resourceAccessGuard.findVehicleOwnedBy(user, carId).orElse(null);
       if (vehicleDetails != null && vehicleDetails.getOwner() != null) {
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));

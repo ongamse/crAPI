@@ -23,4 +23,7 @@ public interface ProfileVideoRepository extends JpaRepository<ProfileVideo, Long
   ProfileVideo findByUser_id(Long id);
 
   ProfileVideo findByIdAndUser_id(Long id, Long userId);
+
+  /** Unscoped lookup reserved for administrators; only call through ResourceAccessGuard. */
+  ProfileVideo findAdminVideoById(Long id);
 }

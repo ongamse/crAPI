@@ -25,16 +25,19 @@ import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.model.CRAPIResponse;
 import com.crapi.model.VehicleForm;
 import com.crapi.model.VehicleLocationResponse;
+import com.crapi.repository.ProfileVideoRepository;
 import com.crapi.repository.UserDetailsRepository;
 import com.crapi.repository.VehicleDetailsRepository;
 import com.crapi.repository.VehicleLocationRepository;
 import com.crapi.repository.VehicleModelRepository;
 import com.crapi.service.UserService;
+import com.crapi.utils.ResourceAccessGuard;
 import com.crapi.utils.SMTPMailServer;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 import org.junit.runner.RunWith;
@@ -44,6 +47,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @RunWith(MockitoJUnitRunner.class)
 public class VehicleServiceImplTest {
@@ -53,9 +57,18 @@ public class VehicleServiceImplTest {
   @Mock private VehicleModelRepository vehicleModelRepository;
   @Mock private VehicleLocationRepository vehicleLocationRepository;
   @Mock private VehicleDetailsRepository vehicleDetailsRepository;
+  @Mock private ProfileVideoRepository profileVideoRepository;
   @Mock private UserDetailsRepository userDetailsRepository;
   @Mock private UserService userService;
   @Mock private SMTPMailServer smtpMailServer;
+
+  @Before
+  public void setUpResourceAccessGuard() {
+    ReflectionTestUtils.setField(
+        vehicleService,
+        "resourceAccessGuard",
+        new ResourceAccessGuard(profileVideoRepository, vehicleDetailsRepository));
+  }
 
   @Test
   public void addVehicleDetailsSuccess() {
@@ -136,14 +149,13 @@ public class VehicleServiceImplTest {
   public void getVehicleLocationSuccessWithUserDetailsNotNull() {
     VehicleDetails vehicleDetails = getDummyVehicleDetails();
     UserDetails userDetails = getDummyUserDetails();
-    Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(getDummyUser());
     Mockito.when(
             vehicleDetailsRepository.findByUuidAndOwner_id(
                 Mockito.eq(vehicleDetails.getUuid()), Mockito.anyLong()))
         .thenReturn(vehicleDetails);
     Mockito.when(userDetailsRepository.findByUser_id(Mockito.anyLong())).thenReturn(userDetails);
     VehicleLocationResponse vehicleLocationResponse =
-        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyHttpRequest());
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyUser());
     Assertions.assertNotNull(vehicleLocationResponse);
     Assertions.assertEquals(userDetails.getName(), vehicleLocationResponse.getFullName());
     Assertions.assertEquals(userDetails.getUser().getEmail(), vehicleLocationResponse.getEmail());
@@ -154,13 +166,12 @@ public class VehicleServiceImplTest {
     VehicleDetails vehicleDetails = getDummyVehicleDetails();
     User otherUser = getDummyUser();
     otherUser.setId(2l);
-    Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(otherUser);
     Mockito.when(
             vehicleDetailsRepository.findByUuidAndOwner_id(
                 vehicleDetails.getUuid(), otherUser.getId()))
         .thenReturn(null);
     VehicleLocationResponse vehicleLocationResponse =
-        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyHttpRequest());
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), otherUser);
     Assertions.assertNull(vehicleLocationResponse);
     Mockito.verify(vehicleDetailsRepository, Mockito.never()).findByUuid(Mockito.any());
   }
@@ -170,14 +181,13 @@ public class VehicleServiceImplTest {
     VehicleDetails vehicleDetails = getDummyVehicleDetails();
     UserDetails userDetails = getDummyUserDetails();
     userDetails.setName(null);
-    Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(getDummyUser());
     Mockito.when(
             vehicleDetailsRepository.findByUuidAndOwner_id(
                 Mockito.eq(vehicleDetails.getUuid()), Mockito.anyLong()))
         .thenReturn(vehicleDetails);
     Mockito.when(userDetailsRepository.findByUser_id(Mockito.anyLong())).thenReturn(userDetails);
     VehicleLocationResponse vehicleLocationResponse =
-        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyHttpRequest());
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyUser());
     Assertions.assertNotNull(vehicleLocationResponse);
     Assertions.assertNull(vehicleLocationResponse.getFullName());
   }
@@ -185,13 +195,12 @@ public class VehicleServiceImplTest {
   @Test
   public void getVehicleLocationNotFoundWhenVehicleDetailsAreNull() {
     VehicleDetails vehicleDetails = getDummyVehicleDetails();
-    Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(getDummyUser());
     Mockito.when(
             vehicleDetailsRepository.findByUuidAndOwner_id(
                 Mockito.eq(vehicleDetails.getUuid()), Mockito.anyLong()))
         .thenReturn(null);
     VehicleLocationResponse vehicleLocationResponse =
-        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyHttpRequest());
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyUser());
     Assertions.assertNull(vehicleLocationResponse);
   }
 
@@ -199,14 +208,22 @@ public class VehicleServiceImplTest {
   public void getVehicleLocationNotFoundWhenVehicleDetailsOwnerIsNull() {
     VehicleDetails vehicleDetails = getDummyVehicleDetails();
     vehicleDetails.setOwner(null);
-    Mockito.when(userService.getUserFromToken(Mockito.any())).thenReturn(getDummyUser());
     Mockito.when(
             vehicleDetailsRepository.findByUuidAndOwner_id(
                 Mockito.eq(vehicleDetails.getUuid()), Mockito.anyLong()))
         .thenReturn(vehicleDetails);
     VehicleLocationResponse vehicleLocationResponse =
-        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyHttpRequest());
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), getDummyUser());
     Assertions.assertNull(vehicleLocationResponse);
+  }
+
+  @Test
+  public void getVehicleLocationNotFoundWhenPrincipalMissing() {
+    VehicleDetails vehicleDetails = getDummyVehicleDetails();
+    VehicleLocationResponse vehicleLocationResponse =
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), null);
+    Assertions.assertNull(vehicleLocationResponse);
+    Mockito.verifyNoInteractions(vehicleDetailsRepository);
   }
 
   @Test

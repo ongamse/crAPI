@@ -16,10 +16,12 @@ package com.crapi.controller;
 
 import com.crapi.constant.UserMessage;
 import com.crapi.entity.ProfileVideo;
+import com.crapi.entity.User;
 import com.crapi.entity.UserDetails;
 import com.crapi.model.CRAPIResponse;
 import com.crapi.model.VideoForm;
 import com.crapi.service.ProfileService;
+import com.crapi.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class ProfileController {
 
   @Autowired ProfileService profileService;
+
+  @Autowired UserService userService;
 
   /**
    * @param videoId
@@ -96,7 +100,8 @@ public class ProfileController {
       @PathVariable("video_id") Long videoId,
       @RequestBody VideoForm videoForm,
       HttpServletRequest request) {
-    ProfileVideo profileVideo = profileService.updateProfileVideo(videoId, videoForm, request);
+    User user = userService.getUserFromToken(request);
+    ProfileVideo profileVideo = profileService.updateProfileVideo(videoId, videoForm, user);
     if (profileVideo != null) return ResponseEntity.status(HttpStatus.OK).body(profileVideo);
     else
       return ResponseEntity.status(HttpStatus.NO_CONTENT)
@@ -128,7 +133,8 @@ public class ProfileController {
   @DeleteMapping("/api/v2/admin/videos/{video_id}")
   public ResponseEntity<CRAPIResponse> deleteVideoBOLA(
       @PathVariable("video_id") Long videoId, HttpServletRequest request) {
-    CRAPIResponse deleteProfileResponse = profileService.deleteAdminProfileVideo(videoId, request);
+    User user = userService.getUserFromToken(request);
+    CRAPIResponse deleteProfileResponse = profileService.deleteAdminProfileVideo(videoId, user);
     if (deleteProfileResponse != null && deleteProfileResponse.getStatus() == 200) {
       return ResponseEntity.status(HttpStatus.OK).body(deleteProfileResponse);
     }

@@ -18,7 +18,6 @@ import com.crapi.constant.UserMessage;
 import com.crapi.entity.ProfileVideo;
 import com.crapi.entity.User;
 import com.crapi.entity.UserDetails;
-import com.crapi.enums.ERole;
 import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.exception.IOExceptionHandler;
 import com.crapi.model.CRAPIResponse;
@@ -29,6 +28,7 @@ import com.crapi.service.ProfileService;
 import com.crapi.service.UserService;
 import com.crapi.utils.BashCommand;
 import com.crapi.utils.ProfileValidator;
+import com.crapi.utils.ResourceAccessGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import java.io.IOException;
@@ -47,6 +47,7 @@ public class ProfileServiceImpl implements ProfileService {
   @Autowired UserService userService;
   @Autowired ProfileVideoRepository profileVideoRepository;
   @Autowired UserDetailsRepository userDetailsRepository;
+  @Autowired ResourceAccessGuard resourceAccessGuard;
 
   @Value("${app.enable_shell_injection}")
   private boolean enable_shell_injection;
@@ -140,12 +141,9 @@ public class ProfileServiceImpl implements ProfileService {
    */
   @Transactional
   @Override
-  public ProfileVideo updateProfileVideo(
-      Long videoId, VideoForm videoForm, HttpServletRequest request) {
-    User user;
+  public ProfileVideo updateProfileVideo(Long videoId, VideoForm videoForm, User user) {
     ProfileVideo profileVideo;
-    user = userService.getUserFromToken(request);
-    profileVideo = findOwnedVideo(videoId, user).orElse(null);
+    profileVideo = resourceAccessGuard.findVideoOwnedBy(user, videoId).orElse(null);
     if (profileVideo != null) {
       profileVideo.setVideo_name(videoForm.getVideoName());
       profileVideo.setConversion_params(
@@ -167,7 +165,8 @@ public class ProfileServiceImpl implements ProfileService {
   @Override
   public CRAPIResponse deleteProfileVideo(Long videoId, HttpServletRequest request) {
     User user = userService.getUserFromToken(request);
-    Optional<ProfileVideo> optionalProfileVideo = findOwnedVideo(videoId, user);
+    Optional<ProfileVideo> optionalProfileVideo =
+        resourceAccessGuard.findVideoOwnedBy(user, videoId);
     if (optionalProfileVideo.isPresent()) {
       return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
     }
@@ -175,34 +174,19 @@ public class ProfileServiceImpl implements ProfileService {
   }
 
   /**
-   * Looks up the profile video of the given user and returns it only when its id matches the
-   * requested video id, so a caller can never reference a video it does not own.
-   *
-   * @param videoId requested video id
-   * @param user authenticated user
-   * @return the user's own video when ids match, otherwise empty
-   */
-  private Optional<ProfileVideo> findOwnedVideo(Long videoId, User user) {
-    if (videoId == null || user == null) {
-      return Optional.empty();
-    }
-    return Optional.ofNullable(profileVideoRepository.findByIdAndUser_id(videoId, user.getId()));
-  }
-
-  /**
    * @param videoId
-   * @param request
+   * @param user authenticated principal resolved by the controller from the verified token
    * @return boolean for delete object if perform by admin
    */
   @Transactional
   @Override
-  public CRAPIResponse deleteAdminProfileVideo(Long videoId, HttpServletRequest request) {
+  public CRAPIResponse deleteAdminProfileVideo(Long videoId, User user) {
     ProfileVideo profileVideo;
-    User user = userService.getUserFromToken(request);
-    if (user == null || !ERole.ROLE_ADMIN.equals(user.getRole())) {
+    if (!resourceAccessGuard.isAdmin(user)) {
       return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
     }
-    Optional<ProfileVideo> optionalProfileVideo = profileVideoRepository.findById(videoId);
+    Optional<ProfileVideo> optionalProfileVideo =
+        resourceAccessGuard.findVideoAsAdmin(user, videoId);
     if (optionalProfileVideo.isPresent()) {
       profileVideo = optionalProfileVideo.get();
       profileVideo.setUser(null);
@@ -237,8 +221,9 @@ public class ProfileServiceImpl implements ProfileService {
     try {
       if (xForwardedHost == null) {
         if (videoId != null && videoId > 0) {
+          User principal = userService.getUserFromToken(request);
           Optional<ProfileVideo> optionalProfileVideo =
-              findOwnedVideo(videoId, userService.getUserFromToken(request));
+              resourceAccessGuard.findVideoOwnedBy(principal, videoId);
           if (optionalProfileVideo.isPresent() && !enable_shell_injection) {
             profileVideo = optionalProfileVideo.get();
             if (ProfileValidator.checkContains(profileVideo.getConversion_params())) {
