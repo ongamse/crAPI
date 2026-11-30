@@ -43,15 +43,19 @@ MONGO_CONNECTION_URI_ATLAS = _build_uri(
 POSTGRES_HOST = os.environ.get("DB_HOST", "postgresdb")
 POSTGRES_PORT = os.environ.get("DB_PORT", "5432")
 POSTGRES_USER = os.environ.get("DB_USER", "admin")
-POSTGRES_PASSWORD = os.environ.get("DB_PASSWORD", "crapisecretpassword")
+# NOTE: the previous hardcoded default password remains in git history and
+# must be rotated. The password is now required from the environment.
+POSTGRES_PASSWORD = os.environ["DB_PASSWORD"]
 POSTGRES_DB = os.environ.get("DB_NAME", "crapi")
 
-POSTGRES_URI = "postgresql://%s:%s@%s:%s/%s?sslmode=disable" % (
+POSTGRES_URI = _build_uri(
+    "postgresql",
     POSTGRES_USER,
     POSTGRES_PASSWORD,
     POSTGRES_HOST,
     POSTGRES_PORT,
-    POSTGRES_DB,
+    path="/" + POSTGRES_DB,
+    query="sslmode=disable",
 )
 
 CHROMA_HOST = os.environ.get("CHROMA_HOST", "chromadb")

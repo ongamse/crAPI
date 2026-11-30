@@ -145,7 +145,9 @@ build:
         - script:
                 name: test mssql
                 code: |
-                    GORM_DIALECT=mssql GORM_DSN="sqlserver://gorm:LoremIpsum86@mssql:1433?database=gorm" go test -race ./...
+                    MSSQL_USER=gorm
+                    MSSQL_PASS="${MSSQL_PASS:-$MSSQL_USER}"
+                    GORM_DIALECT=mssql GORM_DSN="sqlserver://${MSSQL_USER}:${MSSQL_PASS}@mssql:1433?database=gorm" go test -race ./...
 
         - script:
                 name: codecov
