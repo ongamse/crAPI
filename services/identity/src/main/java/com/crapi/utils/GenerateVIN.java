@@ -18,11 +18,21 @@ import java.util.Random;
 
 public class GenerateVIN {
 
-  static String charsequence = "ABCDEFGHJKLMNPRSTUVWXYZ"; // I, O, Q are excluded
+  static String charsequence = buildCharsequence(); // I, O, Q are excluded
   static String num = "0123456789";
   String vin = "";
   String pincode = "";
   Random random;
+
+  private static String buildCharsequence() {
+    StringBuilder sb = new StringBuilder();
+    for (char c = 'A'; c <= 'Z'; c++) {
+      if (c != 'I' && c != 'O' && c != 'Q') {
+        sb.append(c);
+      }
+    }
+    return sb.toString();
+  }
 
   public GenerateVIN() {
     random = new Random();
