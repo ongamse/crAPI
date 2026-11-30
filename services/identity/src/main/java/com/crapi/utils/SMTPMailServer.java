@@ -43,7 +43,7 @@ public class SMTPMailServer {
     boolean useMailHog = false;
     try {
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = parseAndValidateRecipients(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,17 +69,56 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
-      msg.setContent(body, "text/html");
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(stripControlCharacters(subject));
+      String safeBody = body == null ? "" : body;
+      msg.setContent(safeBody, "text/html");
       msg.setSentDate(new Date());
 
       MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
+      messageBodyPart.setContent(safeBody, "text/html");
 
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Validates the recipient list: rejects CR/LF and other control characters (mail header
+   * injection) and requires every parsed address to be syntactically valid.
+   *
+   * @param recipients comma separated recipient addresses
+   * @return parsed and validated addresses
+   * @throws AddressException if the recipients are empty, contain control characters or are
+   *     invalid
+   */
+  private static InternetAddress[] parseAndValidateRecipients(String recipients)
+      throws AddressException {
+    if (recipients == null || recipients.trim().isEmpty() || hasControlCharacters(recipients)) {
+      throw new AddressException("Invalid recipient address");
+    }
+    InternetAddress[] addresses = InternetAddress.parse(recipients);
+    for (InternetAddress address : addresses) {
+      address.validate();
+    }
+    return addresses;
+  }
+
+  private static boolean hasControlCharacters(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      if (Character.isISOControl(value.charAt(i))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Removes CR/LF and other control characters from a value used in a mail header. */
+  private static String stripControlCharacters(String value) {
+    if (value == null) {
+      return null;
+    }
+    return value.replaceAll("\\p{Cntrl}", " ").trim();
   }
 }
