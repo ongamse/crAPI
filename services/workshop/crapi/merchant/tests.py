@@ -27,6 +27,7 @@ import bcrypt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
+from utils.helper import get_safe_bearer_header
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
 
 
@@ -159,6 +160,47 @@ class MerchantTestCase(TestCase):
                 mock_get.assert_not_called()
             self.assertEqual(res.status_code, 400)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_authorization_header_with_control_characters(self):
+        """
+        an Authorization header containing control characters must not be
+        forwarded to the mechanic api
+        :return: None
+        """
+        for bad_value in (
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc def",
+            "Bearer ",
+            "Basic abc",
+            None,
+        ):
+            self.assertIsNone(get_safe_bearer_header(bad_value))
+        self.assertEqual(
+            get_safe_bearer_header("Bearer abc.def-ghi_123"), "Bearer abc.def-ghi_123"
+        )
+
+    def test_contact_mechanic_forwards_validated_authorization(self):
+        """
+        a well formed Authorization header is forwarded unchanged
+        :return: None
+        """
+        with patch("crapi.merchant.views.requests.get") as mock_get, patch(
+            "crapi.merchant.views.is_safe_outbound_url", return_value=True
+        ):
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(
+                mock_get.call_args.kwargs["headers"],
+                {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+            )
 
     def test_contact_mechanic(self):
         """

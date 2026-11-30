@@ -1,5 +1,6 @@
 import ipaddress
 import os
+import re
 import socket
 from base64 import b64encode
 from urllib.parse import urlparse
@@ -8,6 +9,23 @@ from urllib.parse import urlparse
 def basic_auth(username, password=""):
     token = b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
     return f"Basic {token}"
+
+
+# Bearer credential made of visible ASCII only (no CR/LF, spaces or other
+# control characters), safe to place in an outbound HTTP header.
+_BEARER_HEADER_RE = re.compile(r"Bearer [\x21-\x7e]+")
+
+
+def get_safe_bearer_header(value):
+    """
+    Validate an Authorization header value taken from the request before it
+    is forwarded in an outbound request (header injection guard).
+    :param value: raw Authorization header value
+    :returns the value if it is a well formed Bearer credential, else None
+    """
+    if isinstance(value, str) and _BEARER_HEADER_RE.fullmatch(value):
+        return value
+    return None
 
 
 # Ranges that must never be reachable from a user-supplied outbound URL
