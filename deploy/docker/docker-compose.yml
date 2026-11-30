@@ -17,10 +17,10 @@ services:
     image: crapi/crapi-identity:${VERSION:-latest}
     # ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8080:8080"
-    volumes:
-      - ./keys:/app/keys
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # Optional base64 encoded JWKS signing key. When empty, an ephemeral key is generated.
+      - JWKS=${JWKS:-}
       - DB_NAME=crapi
       - DB_USER=admin
       - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD}

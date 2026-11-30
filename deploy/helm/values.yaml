@@ -57,6 +57,9 @@ identity:
       app: crapi-identity
   jwtKeySecret:
     name: jwt-key-secret
+    # Optional path (inside the chart) of a JWKS file to ship as a secret. Do not commit private keys;
+    # prefer `kubectl create secret generic jwt-key-secret --from-file=jwks.json=<path>`.
+    # When no secret exists the identity service generates an ephemeral signing key.
     file: keys/jwks.json
     labels:
       app: crapi-identity

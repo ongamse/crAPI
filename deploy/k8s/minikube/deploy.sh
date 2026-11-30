@@ -32,7 +32,11 @@ kubectl create -n crapi secret generic crapi-credentials \
   --from-literal=SECRET_KEY="$SECRET_KEY" \
   --from-literal=API_GATEWAY_PASSWORD="$API_GATEWAY_PASSWORD"
 
-kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+# Optional: set JWKS_FILE to a JWKS json file to use a fixed signing key (never commit it).
+# Otherwise the identity service generates an ephemeral key at startup.
+if [ -n "${JWKS_FILE:-}" ]; then
+  kubectl create -n crapi secret generic jwt-key-secret --from-file=jwks.json="$JWKS_FILE"
+fi
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
 kubectl apply -n crapi -f ../base/postgres
