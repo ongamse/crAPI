@@ -16,6 +16,9 @@ spec:
       - name: gateway-service
         image: crapi/gateway-service:latest
         imagePullPolicy: Always
+        envFrom:
+          - secretRef:
+              name: crapi-credentials
         ports:
         - containerPort: 8087
         resources:

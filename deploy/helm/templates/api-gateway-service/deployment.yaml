@@ -25,6 +25,9 @@ spec:
         - name: {{ .Values.apiGatewayService.name }}
           image: {{ .Values.apiGatewayService.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.apiGatewayService.config.name }}
           ports:
             - containerPort: {{ .Values.apiGatewayService.port }}
           {{- if .Values.apiGatewayService.resources }}
