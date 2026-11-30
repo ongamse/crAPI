@@ -61,7 +61,17 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host headers are only accepted for the hosts listed (comma separated) in the
+# ALLOWED_HOSTS environment variable (protects against DNS rebinding / Host
+# header attacks). The defaults cover local access, the container health check
+# and the default crapi-workshop service name used by docker-compose/k8s/helm.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0,crapi-workshop"
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"

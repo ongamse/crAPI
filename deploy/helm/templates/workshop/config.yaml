@@ -24,3 +24,4 @@ data:
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     API_GATEWAY_PASSWORD: {{ required "apiGatewayPassword must be set" .Values.apiGatewayPassword | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
+    ALLOWED_HOSTS: {{ printf "localhost,127.0.0.1,0.0.0.0,%s,.svc.cluster.local%s" .Values.workshop.service.name (ternary "" (printf ",%s" .Values.workshop.config.extraAllowedHosts) (empty .Values.workshop.config.extraAllowedHosts)) | quote }}
