@@ -15,18 +15,25 @@
 package com.crapi.model;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
 public class ChangeEmailForm {
 
+  /** Strict addr-spec (no display names, quoted strings, comments, whitespace or CR/LF). */
+  private static final String EMAIL_REGEX =
+      "[A-Za-z0-9._%+\\-]{1,64}@[A-Za-z0-9][A-Za-z0-9.\\-]{0,253}\\.[A-Za-z]{2,63}";
+
   @NotBlank
   @Size(min = 3, max = 40)
+  @Pattern(regexp = EMAIL_REGEX, message = "must be a valid email address")
   private String old_email;
 
   @NotBlank
   @Size(min = 3, max = 40)
+  @Pattern(regexp = EMAIL_REGEX, message = "must be a valid email address")
   private String new_email;
 
   private String token;

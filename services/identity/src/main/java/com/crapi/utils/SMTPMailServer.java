@@ -20,7 +20,11 @@ import jakarta.mail.Message;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.*;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -28,6 +32,11 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class SMTPMailServer {
+  /** Strict addr-spec: no quoted strings, comments, display names, whitespace or control chars. */
+  private static final Pattern EMAIL_PATTERN =
+      Pattern.compile(
+          "^([A-Za-z0-9._%+\\-]{1,64})@([A-Za-z0-9](?:[A-Za-z0-9.\\-]{0,253})\\.[A-Za-z]{2,63})$");
+
   @Autowired MailConfiguration mailConfiguration;
 
   @Autowired MailHogConfiguration mailhogConfiguration;
@@ -51,7 +60,7 @@ public class SMTPMailServer {
           useMailHog = true;
         }
         for (InternetAddress emailAddress : emails) {
-          String email = emailAddress.toString();
+          String email = emailAddress.getAddress();
           String domain = email.substring(email.indexOf("@") + 1).trim();
           log.debug("sendMail  mhogDomain: {}, email: {}, domain: {}", mhogDomain, email, domain);
           if (mhogDomain.trim().equals(domain)) {
@@ -98,11 +107,21 @@ public class SMTPMailServer {
     if (recipients == null || recipients.trim().isEmpty() || hasControlCharacters(recipients)) {
       throw new AddressException("Invalid recipient address");
     }
-    InternetAddress[] addresses = InternetAddress.parse(recipients, true);
-    for (InternetAddress address : addresses) {
-      address.validate();
+    String[] parts = recipients.split(",");
+    List<InternetAddress> addresses = new ArrayList<>();
+    for (String part : parts) {
+      Matcher matcher = EMAIL_PATTERN.matcher(part.trim());
+      if (!matcher.matches()) {
+        throw new AddressException("Invalid recipient address");
+      }
+      // Rebuild the address from the individually validated local and domain parts so that
+      // nothing but a plain addr-spec can reach the message headers.
+      InternetAddress rebuilt =
+          new InternetAddress(matcher.group(1) + "@" + matcher.group(2), true);
+      rebuilt.validate();
+      addresses.add(rebuilt);
     }
-    return addresses;
+    return addresses.toArray(new InternetAddress[0]);
   }
 
   private static boolean hasControlCharacters(String value) {
