@@ -98,7 +98,7 @@ public class SMTPMailServer {
     if (recipients == null || recipients.trim().isEmpty() || hasControlCharacters(recipients)) {
       throw new AddressException("Invalid recipient address");
     }
-    InternetAddress[] addresses = InternetAddress.parse(recipients);
+    InternetAddress[] addresses = InternetAddress.parse(recipients, true);
     for (InternetAddress address : addresses) {
       address.validate();
     }
