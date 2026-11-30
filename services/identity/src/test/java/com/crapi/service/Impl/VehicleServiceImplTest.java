@@ -218,6 +218,20 @@ public class VehicleServiceImplTest {
   }
 
   @Test
+  public void getVehicleLocationNotFoundWhenLoadedVehicleOwnerDiffersFromPrincipal() {
+    VehicleDetails vehicleDetails = getDummyVehicleDetails();
+    User otherUser = getDummyUser();
+    otherUser.setId(2l);
+    Mockito.when(
+            vehicleDetailsRepository.findByUuidAndOwner_id(
+                vehicleDetails.getUuid(), otherUser.getId()))
+        .thenReturn(vehicleDetails);
+    VehicleLocationResponse vehicleLocationResponse =
+        vehicleService.getVehicleLocation(vehicleDetails.getUuid(), otherUser);
+    Assertions.assertNull(vehicleLocationResponse);
+  }
+
+  @Test
   public void getVehicleLocationNotFoundWhenPrincipalMissing() {
     VehicleDetails vehicleDetails = getDummyVehicleDetails();
     VehicleLocationResponse vehicleLocationResponse =

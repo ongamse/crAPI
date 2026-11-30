@@ -163,6 +163,21 @@ public class ProfileServiceImplTest {
     }
   }
 
+  @Test(expected = CRAPIExceptionHandler.class)
+  @DisplayName("updateProfileVideoFailWhenLoadedVideoOwnerDiffersFromPrincipal")
+  public void updateProfileVideoFailWhenLoadedVideoOwnerDiffers() {
+    User user = getDummyUser();
+    user.setId(2l);
+    ProfileVideo profileVideo = getDummyProfileVideo();
+    Mockito.when(profileVideoRepository.findByIdAndUser_id(profileVideo.getId(), user.getId()))
+        .thenReturn(profileVideo);
+    try {
+      profileService.updateProfileVideo(profileVideo.getId(), getDummyVideoForm(), user);
+    } finally {
+      Mockito.verify(profileVideoRepository, Mockito.times(0)).save(Mockito.any());
+    }
+  }
+
   @Test
   @DisplayName("updateProfileVideoSuccessFullWhenVideoFormConversionParamNotNull")
   public void updateProfileVideoSuccessFullConversionParamaNotNull() {

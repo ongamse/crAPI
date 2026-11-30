@@ -60,10 +60,11 @@ public class ResourceAccessGuard {
    * @param principal authenticated user
    * @throws CRAPIExceptionHandler (403) unless the principal is an admin
    */
-  public void requireAdmin(User principal) {
+  public User requireAdmin(User principal) {
     if (!isAdmin(principal)) {
       throw new CRAPIExceptionHandler(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
     }
+    return principal;
   }
 
   /**
@@ -75,8 +76,14 @@ public class ResourceAccessGuard {
     if (principal == null || principal.getId() == null || videoId == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(
-        profileVideoRepository.findByIdAndUser_id(videoId, principal.getId()));
+    ProfileVideo video = profileVideoRepository.findByIdAndUser_id(videoId, principal.getId());
+    // Defense in depth: re-verify the loaded entity's owner against the principal, fail closed.
+    if (video == null
+        || video.getUser() == null
+        || !principal.getId().equals(video.getUser().getId())) {
+      return Optional.empty();
+    }
+    return Optional.of(video);
   }
 
   /**
@@ -88,8 +95,15 @@ public class ResourceAccessGuard {
     if (principal == null || principal.getId() == null || carId == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(
-        vehicleDetailsRepository.findByUuidAndOwner_id(carId, principal.getId()));
+    VehicleDetails vehicle =
+        vehicleDetailsRepository.findByUuidAndOwner_id(carId, principal.getId());
+    // Defense in depth: re-verify the loaded entity's owner against the principal, fail closed.
+    if (vehicle == null
+        || vehicle.getOwner() == null
+        || !principal.getId().equals(vehicle.getOwner().getId())) {
+      return Optional.empty();
+    }
+    return Optional.of(vehicle);
   }
 
   /**
@@ -102,8 +116,8 @@ public class ResourceAccessGuard {
    * @throws CRAPIExceptionHandler (403) when the principal is not an admin
    */
   public Optional<ProfileVideo> findVideoAsAdmin(User principal, Long videoId) {
-    requireAdmin(principal);
-    if (videoId == null) {
+    User admin = requireAdmin(principal);
+    if (admin.getId() == null || videoId == null) {
       return Optional.empty();
     }
     return Optional.ofNullable(profileVideoRepository.findAdminVideoById(videoId));
