@@ -1,6 +1,77 @@
+import ipaddress
+import os
+import socket
 from base64 import b64encode
+from urllib.parse import urlparse
 
 
 def basic_auth(username, password=""):
     token = b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
     return f"Basic {token}"
+
+
+# Ranges that must never be reachable from a user-supplied outbound URL
+# (cloud metadata endpoints, carrier-grade NAT used by some metadata services).
+_BLOCKED_NETWORKS = (
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("fd00:ec2::/32"),
+)
+
+
+def _is_blocked_ip(ip):
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+        return True
+    return any(ip in network for network in _BLOCKED_NETWORKS)
+
+
+def is_safe_outbound_url(url):
+    """
+    Validate a user supplied URL before the server fetches it (SSRF guard).
+    - only http/https, with a host and without embedded credentials
+    - if MECHANIC_API_ALLOWED_HOSTS (comma separated host names) is set, the
+      host must be one of them
+    - every address the host resolves to must not be link-local / metadata /
+      multicast / unspecified / reserved
+    :param url: url taken from the request
+    :returns True if the url may be fetched, else False
+    """
+    if not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+
+    allowed_hosts = [
+        host.strip().lower()
+        for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+        if host.strip()
+    ]
+    if allowed_hosts and hostname.lower() not in allowed_hosts:
+        return False
+
+    try:
+        addr_infos = socket.getaddrinfo(
+            hostname, port or (443 if parsed.scheme == "https" else 80)
+        )
+    except (socket.gaierror, UnicodeError):
+        return False
+    if not addr_infos:
+        return False
+    for addr_info in addr_infos:
+        try:
+            ip = ipaddress.ip_address(addr_info[4][0].split("%")[0])
+        except ValueError:
+            return False
+        if _is_blocked_ip(ip):
+            return False
+    return True
