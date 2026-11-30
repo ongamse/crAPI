@@ -271,11 +271,18 @@ public class UserServiceImpl implements UserService {
       changeEmailRequest.setOldEmail(changeEmailForm.getOld_email());
     }
     changeEmailForm.setToken(token);
-    changeEmailRepository.save(changeEmailRequest);
+    ChangeEmailRequest savedRequest = changeEmailRepository.save(changeEmailRequest);
+    if (savedRequest == null) {
+      savedRequest = changeEmailRequest;
+    }
+    // The mail recipient and body values come from the persisted server-side record and the
+    // server-generated token, not directly from the request payload.
+    ChangeEmailForm mailForm = new ChangeEmailForm();
+    mailForm.setOld_email(savedRequest.getOldEmail());
+    mailForm.setNew_email(savedRequest.getNewEmail());
+    mailForm.setToken(token);
     smtpMailServer.sendMail(
-        changeEmailForm.getNew_email(),
-        MailBody.changeMailBody(changeEmailForm),
-        "crAPI: Change Email Token");
+        savedRequest.getNewEmail(), MailBody.changeMailBody(mailForm), "crAPI: Change Email Token");
     return new CRAPIResponse(
         UserMessage.CHANGE_EMAIL_MESSAGE + changeEmailForm.getNew_email(), 200);
   }

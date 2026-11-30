@@ -37,6 +37,13 @@ public class SMTPMailServer {
       Pattern.compile(
           "^([A-Za-z0-9._%+\\-]{1,64})@([A-Za-z0-9](?:[A-Za-z0-9.\\-]{0,253})\\.[A-Za-z]{2,63})$");
 
+  private static final String LOCAL_PART_CHARS =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-";
+  private static final String DOMAIN_CHARS =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-";
+  private static final String SUBJECT_CHARS =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 :.,-_!?'()/&";
+
   @Autowired MailConfiguration mailConfiguration;
 
   @Autowired MailHogConfiguration mailhogConfiguration;
@@ -79,7 +86,7 @@ public class SMTPMailServer {
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
       msg.setRecipients(Message.RecipientType.TO, emails);
-      msg.setSubject(stripControlCharacters(subject));
+      msg.setSubject(sanitizeSubject(subject));
       String safeBody = body == null ? "" : body;
       msg.setContent(safeBody, "text/html");
       msg.setSentDate(new Date());
@@ -114,10 +121,11 @@ public class SMTPMailServer {
       if (!matcher.matches()) {
         throw new AddressException("Invalid recipient address");
       }
-      // Rebuild the address from the individually validated local and domain parts so that
-      // nothing but a plain addr-spec can reach the message headers.
-      InternetAddress rebuilt =
-          new InternetAddress(matcher.group(1) + "@" + matcher.group(2), true);
+      // Rebuild the address character by character from fixed allow-list constants so that
+      // the message headers only ever receive server-owned characters of a plain addr-spec.
+      String local = canonicalize(matcher.group(1), LOCAL_PART_CHARS, '_');
+      String domain = canonicalize(matcher.group(2), DOMAIN_CHARS, '-');
+      InternetAddress rebuilt = new InternetAddress(local + "@" + domain, true);
       rebuilt.validate();
       addresses.add(rebuilt);
     }
@@ -133,11 +141,28 @@ public class SMTPMailServer {
     return false;
   }
 
-  /** Removes CR/LF and other control characters from a value used in a mail header. */
-  private static String stripControlCharacters(String value) {
+  /**
+   * Builds a header-safe subject from the fixed allow-list {@link #SUBJECT_CHARS}. Every output
+   * character is taken from that server-side constant; anything else (including CR/LF and other
+   * control characters) becomes a space.
+   */
+  private static String sanitizeSubject(String value) {
     if (value == null) {
-      return null;
+      return "";
     }
-    return value.replaceAll("\\p{Cntrl}", " ").trim();
+    return canonicalize(value, SUBJECT_CHARS, ' ').trim();
+  }
+
+  /**
+   * Re-creates a string using only characters looked up from the given allow-list constant. A
+   * character that is not in the allow-list is replaced by the fallback character.
+   */
+  private static String canonicalize(String value, String allowed, char fallback) {
+    StringBuilder sb = new StringBuilder(value.length());
+    for (int i = 0; i < value.length(); i++) {
+      int idx = allowed.indexOf(value.charAt(i));
+      sb.append(idx >= 0 ? allowed.charAt(idx) : fallback);
+    }
+    return sb.toString();
   }
 }

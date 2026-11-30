@@ -23,6 +23,26 @@ import org.springframework.web.util.HtmlUtils;
 
 public class MailBody {
 
+  private static final String TOKEN_CHARS =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+  /**
+   * Re-creates a token using only characters taken from the fixed {@link #TOKEN_CHARS} constant;
+   * any other character is dropped, so no request-supplied markup can reach the mail body.
+   */
+  private static String allowListToken(String token) {
+    StringBuilder sb = new StringBuilder();
+    if (token != null) {
+      for (int i = 0; i < token.length(); i++) {
+        int idx = TOKEN_CHARS.indexOf(token.charAt(i));
+        if (idx >= 0) {
+          sb.append(TOKEN_CHARS.charAt(idx));
+        }
+      }
+    }
+    return sb.toString();
+  }
+
   /**
    * @param otp
    * @return Mail body for OTP
@@ -90,7 +110,7 @@ public class MailBody {
             + HtmlUtils.htmlEscape(String.valueOf(changeEmailRequest.getNew_email()))
             + "</b></font></p>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'>To complete the process, please use the following token: <b>"
-            + HtmlUtils.htmlEscape(String.valueOf(changeEmailRequest.getToken()))
+            + allowListToken(changeEmailRequest.getToken())
             + "</b>"
             + "<br>"
             + "<br>"

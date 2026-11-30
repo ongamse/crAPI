@@ -14,11 +14,24 @@
 
 package com.crapi.utils;
 
+import com.crapi.model.ChangeEmailForm;
 import com.crapi.model.ChangePhoneForm;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 
 public class MailBodyTest {
+
+  @Test
+  public void changeEmailMailBodyAllowListsTokenAndEscapesEmails() {
+    ChangeEmailForm form = new ChangeEmailForm();
+    form.setOld_email("old@email.com");
+    form.setNew_email("<i>n</i>@email.com");
+    form.setToken("abC12<script>x</script>");
+    String body = MailBody.changeMailBody(form);
+    Assertions.assertFalse(body.contains("<script>"));
+    Assertions.assertTrue(body.contains("<b>abC12scriptxscript</b>"));
+    Assertions.assertTrue(body.contains("&lt;i&gt;n&lt;/i&gt;@email.com"));
+  }
 
   @Test
   public void changePhoneMailBodyEscapesUserInput() {
