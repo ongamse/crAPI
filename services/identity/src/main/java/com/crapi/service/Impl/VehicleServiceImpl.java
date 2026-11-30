@@ -149,11 +149,12 @@ public class VehicleServiceImpl implements VehicleService {
     Random random = new Random();
     try {
       User user = userService.getUserFromToken(request);
-      vehicleDetails = vehicleDetailsRepository.findByUuid(carId);
-      if (vehicleDetails != null
-          && user != null
-          && vehicleDetails.getOwner() != null
-          && vehicleDetails.getOwner().getId().equals(user.getId())) {
+      if (user == null) {
+        return null;
+      }
+      // Owner-scoped lookup: the query itself is constrained to the authenticated user.
+      vehicleDetails = vehicleDetailsRepository.findByUuidAndOwner_id(carId, user.getId());
+      if (vehicleDetails != null && vehicleDetails.getOwner() != null) {
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));
         if (vehicleDetails.getOwner() != null) {

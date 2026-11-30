@@ -21,4 +21,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ProfileVideoRepository extends JpaRepository<ProfileVideo, Long> {
   ProfileVideo findByUser_id(Long id);
+
+  ProfileVideo findByIdAndUser_id(Long id, Long userId);
 }
