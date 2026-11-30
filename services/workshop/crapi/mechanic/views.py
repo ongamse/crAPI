@@ -393,7 +393,13 @@ class DownloadReportView(APIView):
             )
 
         filename_from_user = unquote(filename_from_user)
-        full_path = os.path.abspath(os.path.join(settings.BASE_DIR, "reports",  filename_from_user))
+        reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
+        full_path = resolve_report_path(reports_dir, filename_from_user)
+        if full_path is None:
+            return Response(
+                {"message": "Invalid input."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         if os.path.exists(full_path) and os.path.isfile(full_path):
             return FileResponse(open(full_path, 'rb'))
         elif not os.path.exists(full_path):
@@ -407,6 +413,28 @@ class DownloadReportView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+def resolve_report_path(reports_dir: str, filename: str):
+    """
+    Resolves a user supplied report file name to a path confined to
+    reports_dir. Returns None if the name is not a plain file name or the
+    resolved path escapes reports_dir.
+    """
+    if (
+        not filename
+        or filename in (".", "..")
+        or "\x00" in filename
+        or "/" in filename
+        or "\\" in filename
+        or os.path.basename(filename) != filename
+    ):
+        return None
+    base_dir = os.path.realpath(reports_dir)
+    candidate = os.path.realpath(os.path.join(base_dir, filename))
+    if os.path.dirname(candidate) != base_dir:
+        return None
+    return candidate
+
+
 def validate_filename(input: str) -> bool:
     """
     Allowed: alphanumerics, _, :, %HH
@@ -419,9 +447,11 @@ def service_report_pdf(response_data, report_id):
     """
     Generates service report's PDF file from a template and saves it to the disk.
     """
-    reports_dir = os.path.join(settings.BASE_DIR, 'reports')
+    reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, 'reports'))
     os.makedirs(reports_dir, exist_ok=True)
-    report_filepath = os.path.join(reports_dir, f"report_{report_id}")
+    report_filepath = resolve_report_path(reports_dir, f"report_{report_id}")
+    if report_filepath is None:
+        raise ValueError("Invalid report id")
 
     template = get_template('service_report.html')
     html_string = template.render({'service': response_data})
