@@ -23,7 +23,9 @@ from crapi.mechanic.models import ServiceRequest, Mechanic
 
 patch("utils.jwt.jwt_auth_required", mock_jwt_auth_required).start()
 
+import os
 import bcrypt
+import jwt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
@@ -70,7 +72,10 @@ class MerchantTestCase(TestCase):
             role=User.ROLE_CHOICES.USER,
             created_on=timezone.now(),
         )
-        self.user_auth_headers = {"HTTP_AUTHORIZATION": "Bearer " + user_data["email"]}
+        self.user_jwt = jwt.encode(
+            {"sub": user_data["email"]}, os.urandom(32).hex(), algorithm="HS256"
+        )
+        self.user_auth_headers = {"HTTP_AUTHORIZATION": "Bearer " + self.user_jwt}
 
         self.mechanic_auth_headers = {
             "HTTP_AUTHORIZATION": "Bearer " + self.mechanic["email"]
@@ -168,16 +173,20 @@ class MerchantTestCase(TestCase):
         :return: None
         """
         for bad_value in (
-            "Bearer abc\r\nX-Injected: 1",
-            "Bearer abc\nX-Injected: 1",
-            "Bearer abc def",
+            "Bearer " + self.user_jwt + "\r\nX-Injected: 1",
+            "Bearer " + self.user_jwt + "\nX-Injected: 1",
+            "Bearer " + self.user_jwt + " extra",
+            "Bearer abc.def-ghi_123",
+            "Bearer not-a-jwt",
             "Bearer ",
-            "Basic abc",
+            "Bearer ..",
+            "Basic " + self.user_jwt,
             None,
         ):
             self.assertIsNone(get_safe_bearer_header(bad_value))
+        # a signed JWT is parsed and re-serialized to the identical value
         self.assertEqual(
-            get_safe_bearer_header("Bearer abc.def-ghi_123"), "Bearer abc.def-ghi_123"
+            get_safe_bearer_header("Bearer " + self.user_jwt), "Bearer " + self.user_jwt
         )
 
     def test_contact_mechanic_forwards_validated_authorization(self):

@@ -1,8 +1,10 @@
+import binascii
 import ipaddress
+import json
 import os
 import re
 import socket
-from base64 import b64encode
+from base64 import b64encode, urlsafe_b64decode, urlsafe_b64encode
 from urllib.parse import quote, urlparse, urlunparse
 
 
@@ -11,34 +13,77 @@ def basic_auth(username, password=""):
     return f"Basic {token}"
 
 
-# Bearer credential per RFC 6750 (token68): letters, digits and "-._~+/",
-# optionally followed by "=" padding. This covers JWTs and excludes CR/LF,
-# spaces and every other control or non-ASCII character.
-_BEARER_HEADER_RE = re.compile(r"Bearer ([A-Za-z0-9\-._~+/]+=*)")
-_BEARER_TOKEN_CHARS = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/="
-)
+_BEARER_PREFIX = "Bearer "
+_B64URL_SEGMENT_RE = re.compile(r"[A-Za-z0-9_-]+={0,2}")
+
+
+def _reserialize_b64url_segment(segment):
+    """
+    Decode one base64url JWT segment and encode the decoded bytes again.
+    :returns the canonical unpadded base64url text, or None if the segment is
+        not canonical base64url
+    """
+    if not _B64URL_SEGMENT_RE.fullmatch(segment):
+        return None
+    unpadded = segment.rstrip("=")
+    try:
+        raw = urlsafe_b64decode(unpadded + "=" * (-len(unpadded) % 4))
+    except (ValueError, binascii.Error):
+        return None
+    canonical = urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    # Reject non-canonical encodings so the re-serialized token is identical
+    # to the token the identity service signed.
+    if canonical != unpadded:
+        return None
+    return canonical, raw
+
+
+def _parse_jwt(token):
+    """
+    Parse a compact JWT into its re-serialized segments.
+    :returns "header.payload.signature" built from the decoded parts, or None
+    """
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    rebuilt = []
+    for index, part in enumerate(parts):
+        result = _reserialize_b64url_segment(part)
+        if result is None:
+            return None
+        canonical, raw = result
+        if index < 2:
+            # header and payload must be JSON objects
+            try:
+                if not isinstance(json.loads(raw.decode("utf-8")), dict):
+                    return None
+            except (ValueError, UnicodeDecodeError):
+                return None
+        elif not raw:
+            return None
+        rebuilt.append(canonical)
+    return ".".join(rebuilt)
 
 
 def get_safe_bearer_header(value):
     """
-    Validate an Authorization header value taken from the request before it
-    is forwarded in an outbound request (header injection guard).
-    The returned value is rebuilt from a fixed "Bearer " prefix and the token
-    characters that passed the allowlist; the raw input is never returned.
+    Build the Authorization header to send to another service from the
+    caller's (already authenticated) Bearer JWT (header injection guard).
+    The token is parsed as a compact JWT: every segment is base64url decoded,
+    header and payload are checked to be JSON objects, and the value that is
+    returned is re-serialized from the decoded bytes. The raw header text is
+    never returned, so CR/LF, spaces or any other non-base64url character can
+    not reach the outbound header.
     :param value: raw Authorization header value
-    :returns rebuilt "Bearer <token>" string, or None if the value is not a
-        well formed Bearer credential
+    :returns "Bearer <jwt>" built from the parsed token, or None if the value
+        is not a well formed Bearer JWT
     """
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.startswith(_BEARER_PREFIX):
         return None
-    match = _BEARER_HEADER_RE.fullmatch(value)
-    if match is None:
+    token = _parse_jwt(value[len(_BEARER_PREFIX) :])
+    if token is None:
         return None
-    token = "".join(char for char in match.group(1) if char in _BEARER_TOKEN_CHARS)
-    if not token or token != match.group(1):
-        return None
-    return "Bearer " + token
+    return _BEARER_PREFIX + token
 
 
 # Ranges that must never be reachable from a user-supplied outbound URL

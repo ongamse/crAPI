@@ -119,7 +119,15 @@ def mock_jwt_auth_required(func):
                 and request.META.get("HTTP_AUTHORIZATION")[0:7] == "Bearer "
             ):
                 token = request.META.get("HTTP_AUTHORIZATION")[7:]
-                user = User.objects.get(email=token)
+                try:
+                    # JWT tokens carry the user email in "sub" (as in prod)
+                    email = jwt.decode(token, options={"verify_signature": False})[
+                        "sub"
+                    ]
+                except jwt.exceptions.DecodeError:
+                    # legacy test tokens: the token is the email itself
+                    email = token
+                user = User.objects.get(email=email)
                 # Add user object to the view function if authorized
                 kwargs["user"] = user
                 return func(*args, **kwargs)
