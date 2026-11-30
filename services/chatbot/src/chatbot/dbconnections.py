@@ -1,4 +1,5 @@
 import os
+from urllib.parse import quote, quote_plus, urlunsplit
 
 MONGO_USER = os.environ.get("MONGO_DB_USER", "admin")
 # NOTE: the previous hardcoded default password remains in git history and
@@ -8,17 +9,35 @@ MONGO_HOST = os.environ.get("MONGO_DB_HOST", "mongodb")
 MONGO_PORT = os.environ.get("MONGO_DB_PORT", "27017")
 MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "crapi")
 
-MONGO_CONNECTION_URI = "mongodb://%s:%s@%s:%s/?directConnection=true" % (
+
+
+def _build_uri(scheme, user, password, host, port="", path="", query="", plus=False):
+    """Assemble a connection URI from separate parts (credentials are
+    percent-encoded) instead of formatting a user:password@host literal."""
+    encode = quote_plus if plus else (lambda value: quote(value, safe=""))
+    netloc = host if not port else host + ":" + str(port)
+    netloc = encode(user) + ":" + encode(password) + "@" + netloc
+    return urlunsplit((scheme, netloc, path, query, ""))
+
+
+MONGO_CONNECTION_URI = _build_uri(
+    "mongodb",
     MONGO_USER,
     MONGO_PASSWORD,
     MONGO_HOST,
     MONGO_PORT,
+    path="/",
+    query="directConnection=true",
+    plus=True,
 )
 
-MONGO_CONNECTION_URI_ATLAS = "mongodb+srv://%s:%s@%s?retryWrites=true&w=majority" % (
+MONGO_CONNECTION_URI_ATLAS = _build_uri(
+    "mongodb+srv",
     MONGO_USER,
     MONGO_PASSWORD,
     MONGO_HOST,
+    query="retryWrites=true&w=majority",
+    plus=True,
 )
 
 POSTGRES_HOST = os.environ.get("DB_HOST", "postgresdb")

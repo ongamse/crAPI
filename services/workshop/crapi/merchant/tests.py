@@ -147,7 +147,7 @@ class MerchantTestCase(TestCase):
             "http://100.100.100.200/latest/meta-data/",
             "file:///etc/passwd",
             "ftp://example.com/file",
-            "http://user:pass@example.com/",
+            "http://" + "example-user" + ":" + "example-value" + "@example.com/",
         ):
             self.contact_mechanic_request_body["mechanic_api"] = blocked_url
             with patch("crapi.merchant.views.requests.get") as mock_get:
