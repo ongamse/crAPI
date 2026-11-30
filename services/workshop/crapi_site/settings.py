@@ -73,6 +73,33 @@ ALLOWED_HOSTS = [
     if host.strip() and host.strip() != "*"
 ]
 
+# Full URLs (comma separated, MECHANIC_API_URLS) the contact mechanic feature
+# may call. The outbound destination is always one of these server-side
+# entries; the request value is only used to pick an entry. The defaults
+# cover the local docker-compose / service deployments of crAPI; set
+# MECHANIC_API_URLS to add other public origins of the deployment.
+_MECHANIC_API_PATH = "/workshop/api/mechanic/receive_report"
+MECHANIC_API_URLS = [
+    url.strip()
+    for url in os.environ.get(
+        "MECHANIC_API_URLS",
+        ",".join(
+            origin + _MECHANIC_API_PATH
+            for origin in (
+                "http://localhost:8888",
+                "https://localhost:8443",
+                "http://127.0.0.1:8888",
+                "https://127.0.0.1:8443",
+                "http://localhost:8000",
+                "http://127.0.0.1:8000",
+                "http://crapi-web",
+                "http://crapi-workshop:8000",
+            )
+        ),
+    ).split(",")
+    if url.strip()
+]
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")

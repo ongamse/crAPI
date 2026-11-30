@@ -27,7 +27,7 @@ from crapi.mechanic.serializers import (
 )
 from utils.jwt import jwt_auth_required
 from utils import messages
-from utils.helper import get_safe_bearer_header, resolve_safe_outbound_url
+from utils.helper import get_safe_bearer_header, resolve_configured_mechanic_url
 from rest_framework.pagination import LimitOffsetPagination
 from utils.logging import log_error
 from crapi_site import settings
@@ -80,7 +80,10 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        safe_request_url = resolve_safe_outbound_url(request_data["mechanic_api"])
+        safe_request_url = resolve_configured_mechanic_url(
+            serializer.validated_data["mechanic_api"],
+            settings.MECHANIC_API_URLS,
+        )
         if safe_request_url is None:
             log_error(
                 request.path,

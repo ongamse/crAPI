@@ -3,7 +3,7 @@ import os
 import re
 import socket
 from base64 import b64encode
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import quote, urlparse, urlunparse
 
 
 def basic_auth(username, password=""):
@@ -59,6 +59,61 @@ def _is_blocked_ip(ip):
 
 
 _ALLOWED_SCHEMES = {"http": "http", "https": "https"}
+
+# A single URL path segment accepted from the request: unreserved characters
+# only, so quoting it is a no-op and it cannot smuggle separators, encoded
+# slashes, credentials or query/fragment delimiters.
+_PATH_SEGMENT_RE = re.compile(r"[A-Za-z0-9._~-]+")
+
+
+def resolve_configured_mechanic_url(url, configured_urls):
+    """
+    Select the outbound destination from a server-side allowlist (SSRF guard).
+    The request value is only used as a lookup key: it must be a plain
+    http/https URL without credentials, params, query or fragment, whose path
+    consists of unreserved-character segments (no "." / ".." segments; the
+    path is URL-encoded before comparing). The value returned is the matching
+    entry of ``configured_urls`` (settings), never request-derived text.
+    :param url: mechanic_api value taken from the request
+    :param configured_urls: iterable of trusted full URLs, e.g.
+        "http://localhost:8888/workshop/api/mechanic/receive_report"
+    :returns the matching configured URL, or None if the request value does
+        not select a configured destination
+    """
+    if not isinstance(url, str):
+        return None
+    try:
+        parsed = urlparse(url)
+        parsed.port  # raises ValueError on a malformed port
+    except ValueError:
+        return None
+    if parsed.scheme not in _ALLOWED_SCHEMES or not parsed.hostname:
+        return None
+    if parsed.username is not None or parsed.password is not None:
+        return None
+    if parsed.params or parsed.query or parsed.fragment:
+        return None
+
+    path = parsed.path
+    encoded_path = ""
+    if path:
+        if not path.startswith("/"):
+            return None
+        segments = path[1:].split("/")
+        for index, segment in enumerate(segments):
+            if segment == "" and index == len(segments) - 1:
+                continue
+            if segment in (".", "..") or not _PATH_SEGMENT_RE.fullmatch(segment):
+                return None
+        encoded_path = "/" + "/".join(quote(segment, safe="") for segment in segments)
+
+    # Compare the validated request value with every configured destination and
+    # return the configured entry itself: the fetched URL is server-side data.
+    requested = f"{parsed.scheme}://{parsed.netloc.lower()}{encoded_path}"
+    for configured in configured_urls:
+        if configured.lower() == requested.lower():
+            return configured
+    return None
 
 
 def resolve_safe_outbound_url(url):
