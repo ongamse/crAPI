@@ -3,7 +3,7 @@ import os
 import re
 import socket
 from base64 import b64encode
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 
 def basic_auth(username, password=""):
@@ -43,6 +43,44 @@ def _is_blocked_ip(ip):
     if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
         return True
     return any(ip in network for network in _BLOCKED_NETWORKS)
+
+
+_ALLOWED_SCHEMES = {"http": "http", "https": "https"}
+
+
+def resolve_safe_outbound_url(url):
+    """
+    Validate a user supplied URL and return the URL that may be fetched,
+    rebuilt from validated components (SSRF guard). Callers must request the
+    returned value, never the raw user input.
+    - scheme is mapped through a fixed http/https allowlist
+    - if MECHANIC_API_ALLOWED_HOSTS is set, the host in the returned URL is
+      the matching entry of that server-side allowlist
+    - see is_safe_outbound_url for the full list of checks
+    :param url: url taken from the request
+    :returns rebuilt url string, or None if the url must not be fetched
+    """
+    if not is_safe_outbound_url(url):
+        return None
+    parsed = urlparse(url)
+    scheme = _ALLOWED_SCHEMES.get(parsed.scheme)
+    hostname = parsed.hostname
+    if scheme is None or not hostname:
+        return None
+    allowed_hosts = [
+        host.strip().lower()
+        for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+        if host.strip()
+    ]
+    if allowed_hosts:
+        matches = [host for host in allowed_hosts if host == hostname.lower()]
+        if not matches:
+            return None
+        hostname = matches[0]
+    if ":" in hostname:
+        hostname = f"[{hostname}]"
+    netloc = hostname if parsed.port is None else f"{hostname}:{parsed.port}"
+    return urlunparse((scheme, netloc, parsed.path, "", parsed.query, ""))
 
 
 def is_safe_outbound_url(url):

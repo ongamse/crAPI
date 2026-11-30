@@ -186,7 +186,8 @@ class MerchantTestCase(TestCase):
         :return: None
         """
         with patch("crapi.merchant.views.requests.get") as mock_get, patch(
-            "crapi.merchant.views.is_safe_outbound_url", return_value=True
+            "crapi.merchant.views.resolve_safe_outbound_url",
+            return_value="https://www.google.com",
         ):
             mock_get.return_value.status_code = 200
             mock_get.return_value.json.return_value = {}
