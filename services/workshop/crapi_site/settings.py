@@ -25,6 +25,7 @@ https://docs.djangoproject.com/en/2.2/ref/settings/
 """
 
 import os
+from urllib.parse import urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -61,7 +62,23 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+
+# Host header allowlist (comma separated, no wildcard) to prevent DNS rebinding.
+# Defaults cover local access, the container health check, the compose / k8s
+# workshop service name (the web proxy forwards it as the Host header) and the
+# API gateway hostname.
+_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "crapi-workshop"]
+_gateway_host = urlparse(API_GATEWAY_URL).hostname
+if _gateway_host:
+    _DEFAULT_ALLOWED_HOSTS.append(_gateway_host)
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 # Extra host[:port] values (comma separated) that the contact mechanic feature
 # may call back, in addition to the host the request itself was made to.
@@ -71,7 +88,6 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
