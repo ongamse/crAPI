@@ -25,6 +25,7 @@ https://docs.djangoproject.com/en/2.2/ref/settings/
 """
 
 import os
+from urllib.parse import urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -61,11 +62,34 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
-
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+
+# Host header allowlist (comma separated, no wildcard) to prevent DNS rebinding.
+# Defaults cover local access, the container health check, the compose / k8s
+# workshop service name (the web proxy forwards it as the Host header) and the
+# API gateway hostname.
+_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "crapi-workshop"]
+_gateway_host = urlparse(API_GATEWAY_URL).hostname
+if _gateway_host:
+    _DEFAULT_ALLOWED_HOSTS.append(_gateway_host)
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
+
+# Extra host[:port] values (comma separated) that the contact mechanic feature
+# may call back, in addition to the host the request itself was made to.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +123,17 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# CORS: restrict to an explicit allowlist of origins (comma separated, no wildcard).
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://127.0.0.1:8888,https://127.0.0.1:8443",
+    ).split(",")
+    if origin.strip() and origin.strip() != "*"
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
@@ -246,6 +280,9 @@ IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
+# Outgoing HTTPS requests always verify server certificates. Set TLS_CA_BUNDLE to
+# the path of a CA bundle when internal services use certificates from a private CA.
+TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(
         get_env_value("IDENTITY_SERVICE")

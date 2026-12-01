@@ -2,14 +2,19 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Required secrets: supply at install time, e.g.
+#   helm install ... --set apiGatewayPassword=... \
+#     --set postgresdb.config.postgresPassword=... --set mongodb.config.mongoPassword=...
+apiGatewayPassword: ""
 tlsEnabled: false
+# Name of an existing Kubernetes TLS secret (keys: server.crt, server.key) mounted at /app/certs
+# when tlsEnabled is true. Create it out of band; never commit key material.
+tlsSecretName: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -233,9 +238,8 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    mongoPassword: ""
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +282,7 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
+    postgresPassword: ""
     postgresDbName: crapi
   storage:
     # type: "manual"
