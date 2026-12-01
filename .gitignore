@@ -9,3 +9,5 @@ services/*/certs/server.key
 services/gateway-service/server.key
 services/identity/src/main/resources/certs/server.key
 docker-compose.local.yml
+deploy/*/keys/jwks.json
+services/identity/jwks.json

@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: The identity service requires an RS256 JWKS signing key, which is no longer shipped in the repository. Generate your own (for example `step crypto jwk create pub.json jwks-private.json --kty RSA --size 2048 --alg RS256 --use sig --no-password --insecure`, wrapped as `{"keys":[<private jwk>]}`) and add it as a *jwks.json* file in the *keys* folder of your deployment folder such as `/deploy/docker/keys`. Never commit this file.
 
 ## Docker and docker compose
 
