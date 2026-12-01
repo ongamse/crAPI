@@ -161,6 +161,27 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400, url)
             mock_get.assert_not_called()
 
+    def test_unsafe_authorization_header_not_forwarded(self):
+        """
+        authorization header with control characters must not be forwarded
+        :return: None
+        """
+        from types import SimpleNamespace
+        from crapi.merchant.views import get_safe_authorization_header
+
+        for value in (
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\n",
+            "Basic abc",
+            "Bearer ",
+            None,
+        ):
+            req = SimpleNamespace(META={"HTTP_AUTHORIZATION": value})
+            self.assertIsNone(get_safe_authorization_header(req), repr(value))
+        req = SimpleNamespace(META={"HTTP_AUTHORIZATION": "Bearer a.b-c_d@e.com"})
+        self.assertEqual(get_safe_authorization_header(req), "Bearer a.b-c_d@e.com")
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic

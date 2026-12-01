@@ -17,6 +17,7 @@ contains all the views related to Merchant
 """
 import ipaddress
 import logging
+import re
 import socket
 from urllib.parse import urlparse
 import requests
@@ -40,6 +41,22 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 logger = logging.getLogger()
 
 MECHANIC_API_PATH = "/workshop/api/mechanic/receive_report"
+
+
+_BEARER_AUTH_HEADER = re.compile(r"Bearer [\x21-\x7e]+")
+
+
+def get_safe_authorization_header(request):
+    """
+    returns the Authorization header value of the incoming request only if it
+    is a well formed bearer credential made of visible ASCII characters
+    (no CR/LF or other control characters), so that it can be safely
+    forwarded as an outbound header; returns None otherwise
+    """
+    value = request.META.get("HTTP_AUTHORIZATION")
+    if isinstance(value, str) and _BEARER_AUTH_HEADER.fullmatch(value):
+        return value
+    return None
 
 
 def _resolves_to_blocked_address(hostname):
@@ -152,6 +169,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        authorization = get_safe_authorization_header(request)
+        if authorization is None:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -159,7 +189,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization},
                     verify=False,
                     allow_redirects=False,
                 )
