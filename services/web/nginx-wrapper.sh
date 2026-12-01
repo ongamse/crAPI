@@ -23,6 +23,20 @@ else
 fi
 ls -al /app/certs
 env
+TLS_KEY_FILE=/app/certs/server.key
+TLS_CRT_FILE=/app/certs/server.crt
+if [ ! -r "$TLS_KEY_FILE" ] || [ ! -r "$TLS_CRT_FILE" ]; then
+    if [ "$HTTP_PROTOCOL" = "https" ]; then
+        echo "TLS is enabled but $TLS_CRT_FILE or $TLS_KEY_FILE is not readable. Mount the TLS certificate and key at /app/certs." >&2
+        exit 1
+    fi
+    echo "TLS key material not mounted at /app/certs; HTTPS listener on 443 is disabled."
+    NO_TLS_LISTENER=1
+fi
 envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
+if [ "$NO_TLS_LISTENER" = "1" ]; then
+    # Drop the leading "listen 443 ssl" server block (it ends at the first line that is exactly "}").
+    awk 'BEGIN{skip=1} skip&&/^}$/{skip=0;next} !skip{print}' /etc/nginx/conf.d/default.conf > /tmp/default.conf && mv /tmp/default.conf /etc/nginx/conf.d/default.conf
+fi
 openresty
 exec "$@"

@@ -81,6 +81,12 @@ func (server *Server) Run(addr string) {
 		if !is_key || key == "" {
 			key = "certs/server.key"
 		}
+		// Fail closed: key material is supplied at runtime (mounted secret), never committed.
+		for _, p := range []string{certificate, key} {
+			if _, err := os.Stat(p); err != nil {
+				log.Fatalf("TLS is enabled but %s is not readable (%v); mount the TLS certificate and key and set TLS_CERTIFICATE/TLS_KEY", p, err)
+			}
+		}
 		log.Println(srv.ListenAndServeTLS(certificate, key))
 	} else {
 		log.Println(srv.ListenAndServe())

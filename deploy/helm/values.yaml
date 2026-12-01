@@ -12,6 +12,9 @@ apiGatewayServiceInstall: true
 #     --set postgresdb.config.postgresPassword=... --set mongodb.config.mongoPassword=...
 apiGatewayPassword: ""
 tlsEnabled: false
+# Name of an existing Kubernetes TLS secret (keys: server.crt, server.key) mounted at /app/certs
+# when tlsEnabled is true. Create it out of band; never commit key material.
+tlsSecretName: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
