@@ -15,7 +15,10 @@
 """
 contains all the views related to Merchant
 """
+import ipaddress
 import logging
+import socket
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +38,63 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+MECHANIC_API_PATH = "/workshop/api/mechanic/receive_report"
+
+
+def _resolves_to_blocked_address(hostname):
+    """
+    returns True if the hostname is, or resolves to, a link-local (cloud
+    metadata), unspecified, multicast or reserved address
+    """
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except (socket.gaierror, UnicodeError):
+        # not resolvable here; the request itself will fail to connect
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        except ValueError:
+            return True
+        if ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved:
+            return True
+    return False
+
+
+def is_allowed_mechanic_api(url, request):
+    """
+    validates the user supplied mechanic_api url
+    only http(s) urls without credentials, pointing to the receive_report
+    endpoint on an allowlisted host, are accepted
+    :param url: url supplied by the user
+    :param request: http request, used to derive the callback host
+    :returns True if the url may be requested
+    """
+    if not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        _ = parsed.port  # raises ValueError on an invalid port
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if parsed.path != MECHANIC_API_PATH or parsed.params or parsed.fragment:
+        return False
+    allowed_hosts = set(settings.MECHANIC_API_ALLOWED_HOSTS)
+    for candidate in (
+        request.get_host(),
+        request.META.get("HTTP_X_FORWARDED_HOST"),
+    ):
+        if candidate:
+            allowed_hosts.add(candidate.strip().lower())
+    if parsed.netloc.lower() not in allowed_hosts:
+        return False
+    return not _resolves_to_blocked_address(hostname)
 
 
 class ContactMechanicView(APIView):
@@ -79,9 +139,21 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = request_data["mechanic_api"]
+        if not is_allowed_mechanic_api(request_url, request):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
@@ -89,6 +161,7 @@ class ContactMechanicView(APIView):
                     params=request_data,
                     headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
                     verify=False,
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")
