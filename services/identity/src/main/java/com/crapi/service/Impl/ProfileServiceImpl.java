@@ -18,6 +18,7 @@ import com.crapi.constant.UserMessage;
 import com.crapi.entity.ProfileVideo;
 import com.crapi.entity.User;
 import com.crapi.entity.UserDetails;
+import com.crapi.enums.ERole;
 import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.exception.IOExceptionHandler;
 import com.crapi.model.CRAPIResponse;
@@ -31,6 +32,7 @@ import com.crapi.utils.ProfileValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -139,12 +141,14 @@ public class ProfileServiceImpl implements ProfileService {
    */
   @Transactional
   @Override
-  public ProfileVideo updateProfileVideo(VideoForm videoForm, HttpServletRequest request) {
+  public ProfileVideo updateProfileVideo(
+      Long videoId, VideoForm videoForm, HttpServletRequest request) {
     User user;
     ProfileVideo profileVideo;
     user = userService.getUserFromToken(request);
     profileVideo = profileVideoRepository.findByUser_id(user.getId());
-    if (profileVideo != null) {
+    // The requested video must be the authenticated user's own video.
+    if (profileVideo != null && videoId != null && profileVideo.getId() == videoId) {
       profileVideo.setVideo_name(videoForm.getVideoName());
       profileVideo.setConversion_params(
           (videoForm.getConversion_params() != null
@@ -154,6 +158,22 @@ public class ProfileServiceImpl implements ProfileService {
       return profileVideo;
     }
     throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE + user.getEmail(), 404);
+  }
+
+  /**
+   * @param user authenticated user
+   * @param video requested profile video
+   * @return true only when the video belongs to the authenticated user or the user is an admin
+   */
+  private boolean canAccessVideo(User user, ProfileVideo video) {
+    if (user == null || video == null) {
+      return false;
+    }
+    if (ERole.ROLE_ADMIN.equals(user.getRole())) {
+      return true;
+    }
+    User owner = video.getUser();
+    return owner != null && Objects.equals(owner.getId(), user.getId());
   }
 
   /**
@@ -168,7 +188,10 @@ public class ProfileServiceImpl implements ProfileService {
     ProfileVideo profileVideo;
     optionalProfileVideo = profileVideoRepository.findById(videoId);
     if (optionalProfileVideo.isPresent()) {
-      return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
+      User user = userService.getUserFromToken(request);
+      if (canAccessVideo(user, optionalProfileVideo.get())) {
+        return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
+      }
     }
     throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE, 404);
   }
@@ -185,7 +208,7 @@ public class ProfileServiceImpl implements ProfileService {
     ProfileVideo profileVideo;
     optionalProfileVideo = profileVideoRepository.findById(videoId);
     User user = userService.getUserFromToken(request);
-    if (optionalProfileVideo.isPresent()) {
+    if (optionalProfileVideo.isPresent() && canAccessVideo(user, optionalProfileVideo.get())) {
       profileVideo = optionalProfileVideo.get();
       profileVideo.setUser(null);
       profileVideoRepository.delete(profileVideo);
@@ -220,6 +243,12 @@ public class ProfileServiceImpl implements ProfileService {
       if (xForwardedHost == null) {
         if (videoId != null && videoId > 0) {
           Optional<ProfileVideo> optionalProfileVideo = profileVideoRepository.findById(videoId);
+          if (optionalProfileVideo.isPresent()
+              && !canAccessVideo(
+                  userService.getUserFromToken(request), optionalProfileVideo.get())) {
+            // Not the caller's video: respond exactly as if it did not exist.
+            return new CRAPIResponse(UserMessage.CONVERT_VIDEO_INTERNAL_ERROR, 500);
+          }
           if (optionalProfileVideo.isPresent() && !enable_shell_injection) {
             profileVideo = optionalProfileVideo.get();
             if (ProfileValidator.checkContains(profileVideo.getConversion_params())) {
