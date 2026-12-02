@@ -52,19 +52,23 @@ def create_mechanics():
     from crapi.user.models import User, UserDetails
     from crapi.mechanic.models import Mechanic
 
+    from crapi_site.settings import get_env_value
+
+    # Seed password is supplied at deploy time; there is no built-in default.
+    mechanic_password = get_env_value("MECHANIC_SEED_PASSWORD")
     mechanic_details_all = [
         {
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": mechanic_password,
             "mechanic_code": "TRAC_JHN",
         },
         {
             "name": "James",
             "email": "james@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": mechanic_password,
             "mechanic_code": "TRAC_JME",
         },
     ]

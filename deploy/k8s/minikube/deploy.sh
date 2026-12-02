@@ -16,6 +16,20 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
+# Generate random credentials for this deployment. They live only in the
+# cluster Secret and are never stored in this repository.
+gen() { openssl rand -hex 16; }
+DB_PW="$(gen)"
+MONGO_PW="$(gen)"
+kubectl create -n crapi secret generic crapi-secrets \
+  --from-literal=DB_PASSWORD="$DB_PW" \
+  --from-literal=POSTGRES_PASSWORD="$DB_PW" \
+  --from-literal=MONGO_DB_PASSWORD="$MONGO_PW" \
+  --from-literal=MONGO_INITDB_ROOT_PASSWORD="$MONGO_PW" \
+  --from-literal=SECRET_KEY="$(gen)" \
+  --from-literal=API_GATEWAY_PASSWORD="$(gen)" \
+  --from-literal=MECHANIC_SEED_PASSWORD="$(gen)"
+
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb

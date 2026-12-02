@@ -167,6 +167,7 @@ jobs:
       - name: Run crAPI using built images
         run: |
              cd deploy/docker
+             eval "$(./gen-secrets.sh)"
              VERSION=${{ env.TAG_NAME }} docker compose -f docker-compose.yml --compatibility up -d
 
       - name: Install Node
@@ -215,6 +216,14 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+
+      - name: Generate test credentials
+        run: |
+          for n in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD MECHANIC_SEED_PASSWORD; do
+            v=$(openssl rand -hex 16)
+            echo "::add-mask::$v"
+            echo "$n=$v" >> "$GITHUB_ENV"
+          done
 
       - name: Start the database
         run: docker compose -f services/docker-database.yml up -d
