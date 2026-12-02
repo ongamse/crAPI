@@ -46,6 +46,8 @@ cp "$MOUNT_DIR/deploy/docker/docker-compose.yml" /opt/crapi \
 (umask 077; for n in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD MECHANIC_SEED_PASSWORD; do
     echo "$n=$(openssl rand -hex 16)"
 done > /opt/crapi/.env)
+cp "$MOUNT_DIR/deploy/docker/gen-jwks.sh" /tmp/gen-jwks.sh \
+    && sh /tmp/gen-jwks.sh /opt/crapi/keys && rm -f /tmp/gen-jwks.sh
 cp "$MOUNT_DIR/deploy/vagrant/crapi.service" /etc/systemd/system/ \
     && systemctl daemon-reload \
     && systemctl enable crapi.service

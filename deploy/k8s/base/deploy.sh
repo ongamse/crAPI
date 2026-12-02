@@ -17,7 +17,11 @@ kubectl create -n crapi secret generic crapi-secrets \
   --from-literal=MECHANIC_SEED_PASSWORD="$(gen)"
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
-kubectl create -n secret generic jwt-key-secret --from-file=../keys
+# JWT signing key: generated per deployment, never stored in this repository.
+KEYS_DIR="$(mktemp -d)"
+trap 'rm -rf "$KEYS_DIR"' EXIT
+../../docker/gen-jwks.sh "$KEYS_DIR"
+kubectl create -n crapi secret generic jwt-key-secret --from-file=jwks.json="$KEYS_DIR/jwks.json"
 kubectl apply -n crapi -f ./rbac
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres

@@ -69,9 +69,13 @@ identity:
     name: crapi-identity
     labels:
       app: crapi-identity
+  # Pre-created Secret holding the JWT signing key (key jwks.json); mounted at
+  # /app/keys. No key is shipped in the chart. Create it with:
+  #   deploy/docker/gen-jwks.sh /tmp/crapi-keys
+  #   kubectl create secret generic jwt-key-secret -n crapi \
+  #     --from-file=jwks.json=/tmp/crapi-keys/jwks.json
   jwtKeySecret:
     name: jwt-key-secret
-    file: keys/jwks.json
     labels:
       app: crapi-identity
   config:

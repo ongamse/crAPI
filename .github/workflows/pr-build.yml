@@ -168,6 +168,7 @@ jobs:
         run: |
              cd deploy/docker
              eval "$(./gen-secrets.sh)"
+             ./gen-jwks.sh
              VERSION=${{ env.TAG_NAME }} docker compose -f docker-compose.yml --compatibility up -d
 
       - name: Install Node

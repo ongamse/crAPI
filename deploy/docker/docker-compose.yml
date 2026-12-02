@@ -14,6 +14,10 @@
 # read server.crt / server.key from the directory ${TLS_CERTS_DIR:-./certs}
 # (mounted read-only at /app/certs). The key is never committed or baked into
 # images; create a local pair with services/gencert.sh or supply your own.
+#
+# JWT signing key: the identity service requires ${JWKS_KEYS_DIR:-./keys}/jwks.json
+# (mounted read-only at /app/keys). It is never committed; generate one with
+# ./gen-jwks.sh or supply your own.
 
 services:
 
@@ -23,7 +27,7 @@ services:
     # ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8080:8080"
     volumes:
-      - ./keys:/app/keys
+      - ${JWKS_KEYS_DIR:-./keys}:/app/keys:ro
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DB_NAME=crapi

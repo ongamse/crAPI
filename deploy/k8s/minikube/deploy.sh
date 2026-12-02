@@ -30,7 +30,11 @@ kubectl create -n crapi secret generic crapi-secrets \
   --from-literal=API_GATEWAY_PASSWORD="$(gen)" \
   --from-literal=MECHANIC_SEED_PASSWORD="$(gen)"
 
-kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+# JWT signing key: generated per deployment, never stored in this repository.
+KEYS_DIR="$(mktemp -d)"
+trap 'rm -rf "$KEYS_DIR"' EXIT
+../../docker/gen-jwks.sh "$KEYS_DIR"
+kubectl create -n crapi secret generic jwt-key-secret --from-file=jwks.json="$KEYS_DIR/jwks.json"
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
 kubectl apply -n crapi -f ../base/postgres
