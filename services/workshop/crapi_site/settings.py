@@ -108,7 +108,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Exact trusted origins (scheme://host[:port]) allowed to call this service
+# cross-origin, comma separated. Empty (default) means same-origin only: the web
+# UI reaches the workshop through its own reverse proxy. Wildcards are ignored.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and "*" not in origin
+]
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = bool(CORS_ALLOWED_ORIGINS)
 
 ROOT_URLCONF = "crapi_site.urls"
 

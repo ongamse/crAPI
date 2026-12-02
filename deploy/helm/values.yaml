@@ -15,6 +15,8 @@ enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
+# Comma separated exact origins allowed for CORS on identity/workshop. Empty = same-origin only.
+corsAllowedOrigins: ""
 tlsEnabled: false
 # When tlsEnabled is true, a pre-created Secret with this name (keys server.crt
 # and server.key) must exist; it is mounted at /app/certs. No key is shipped in
