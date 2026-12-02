@@ -2,14 +2,30 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
+# Credentials are generated randomly into the crapi-secrets Secret on first
+# install (see templates/secrets.yaml). Set a value here, or with --set, to pin it.
+secrets:
+  dbPassword: ""
+  mongoPassword: ""
+  secretKey: ""
+  apiGatewayPassword: ""
+  mechanicSeedPassword: ""
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Comma separated exact origins allowed for CORS on identity/workshop. Empty = same-origin only.
+corsAllowedOrigins: ""
+# Extra Host header values (exact hostnames, no wildcards) the workshop service
+# should accept in addition to localhost and the in-cluster service names.
+workshopExtraAllowedHosts: []
 tlsEnabled: false
+# When tlsEnabled is true, a pre-created Secret with this name (keys server.crt
+# and server.key) must exist; it is mounted at /app/certs. No key is shipped in
+# the chart. Create it with: kubectl create secret generic crapi-tls
+# --from-file=server.crt=<crt> --from-file=server.key=<key>
+tlsSecretName: crapi-tls
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -53,9 +69,13 @@ identity:
     name: crapi-identity
     labels:
       app: crapi-identity
+  # Pre-created Secret holding the JWT signing key (key jwks.json); mounted at
+  # /app/keys. No key is shipped in the chart. Create it with:
+  #   deploy/docker/gen-jwks.sh /tmp/crapi-keys
+  #   kubectl create secret generic jwt-key-secret -n crapi \
+  #     --from-file=jwks.json=/tmp/crapi-keys/jwks.json
   jwtKeySecret:
     name: jwt-key-secret
-    file: keys/jwks.json
     labels:
       app: crapi-identity
   config:
@@ -125,7 +145,6 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     filesLimit: 1000
   deploymentLabels:
     app: crapi-workshop
@@ -151,7 +170,6 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
@@ -233,9 +251,7 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +294,6 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
     postgresDbName: crapi
   storage:
     # type: "manual"

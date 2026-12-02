@@ -134,6 +134,57 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_blocked_mechanic_api(self):
+        """
+        points mechanic_api at metadata/link-local, non-http and
+        credentialed urls
+        should get a bad request and no outbound request
+        :return: None
+        """
+        for blocked in (
+            "http://169.254.169.254/latest/meta-data/",
+            "http://0.0.0.0:8000/",
+            "http://[::1]:8000/",
+            "http://10.0.0.1/",
+            "file:///etc/passwd",
+            "http://user:pass@www.google.com/",
+        ):
+            self.contact_mechanic_request_body["mechanic_api"] = blocked
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400, blocked)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_invalid_authorization_header(self):
+        """
+        sends authorization headers with control characters or a wrong format
+        should get a bad request and no outbound request
+        :return: None
+        """
+        for bad in (
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\x00def",
+            "Bearer ",
+            "Basic abc",
+        ):
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    HTTP_AUTHORIZATION=bad,
+                    content_type="application/json",
+                )
+                mock_get.assert_not_called()
+            self.assertEqual(res.status_code, 400, repr(bad))
+            self.assertEqual(
+                res.json()["message"], messages.INVALID_AUTHORIZATION_HEADER
+            )
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic

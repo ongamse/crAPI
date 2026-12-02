@@ -4,5 +4,13 @@ deploy/vagrant/.vagrant
 .vscode/
 *.local
 services/chatbot/db
-services/certs/
 docker-compose.local.yml
+# TLS private keys and certificates are supplied at runtime, never committed
+deploy/docker/certs/
+services/certs/
+services/**/server.key
+services/**/server.crt
+services/**/private.key
+# JWT signing key (JWKS with private components) is generated at deploy time
+# with deploy/docker/gen-jwks.sh and must never be committed
+jwks.json

@@ -38,7 +38,8 @@ COPY --from=build /app /app
 WORKDIR /app
 RUN apk update && apk add --no-cache postgresql-libs curl
 RUN pip install --no-index --find-links=/app/wheels -r requirements.txt
-COPY ./certs /app/certs
+# TLS certificate and key are mounted at runtime (never baked into the image)
+RUN mkdir -p /app/certs
 COPY health.sh /app/health.sh
 ARG SERVER_PORT
 EXPOSE ${SERVER_PORT}

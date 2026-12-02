@@ -69,17 +69,38 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, validatedRecipients(sendMail));
+      msg.setSubject(stripControlCharacters(subject));
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
-      MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
-
       Transport.send(msg);
     } catch (Exception e) {
-      e.printStackTrace();
+      log.error("Failed to send mail", e);
     }
+  }
+
+  /**
+   * Strictly parse and validate recipient addresses. Rejects control characters (CR/LF) so that
+   * attacker-controlled values can never inject additional mail headers or recipients.
+   */
+  static InternetAddress[] validatedRecipients(String recipients) throws AddressException {
+    if (recipients == null || containsControlCharacters(recipients)) {
+      throw new AddressException("Invalid recipient address");
+    }
+    InternetAddress[] addresses = InternetAddress.parse(recipients, true);
+    for (InternetAddress address : addresses) {
+      address.validate();
+    }
+    return addresses;
+  }
+
+  /** Remove CR/LF and other control characters from a value used in a mail header. */
+  static String stripControlCharacters(String value) {
+    return value == null ? null : value.replaceAll("[\\p{Cntrl}]", " ").trim();
+  }
+
+  private static boolean containsControlCharacters(String value) {
+    return value.chars().anyMatch(Character::isISOControl);
   }
 }

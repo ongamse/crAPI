@@ -14,7 +14,8 @@ COPY requirements.txt /app/requirements.txt
 # Install any needed dependencies specified in requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY src /app
-COPY certs /app/certs
+# TLS certificate and key are mounted at runtime (never baked into the image)
+RUN mkdir -p /app/certs
 COPY retrieval /app/retrieval
 RUN mkdir -p /app/vectorstore
 RUN mkdir -p /app/resources

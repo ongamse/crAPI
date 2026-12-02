@@ -61,11 +61,36 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (guards against DNS rebinding / Host header
+# attacks). Comma separated hostnames, no wildcard entries. The defaults cover
+# local access, the container health check and the in-stack service names the
+# web reverse proxy forwards as the Host header (docker compose / k8s / helm).
+DEFAULT_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    "crapi-web",
+]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and "*" not in host
+] or DEFAULT_ALLOWED_HOSTS
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+# Hosts the contact mechanic feature may call even when they resolve to
+# loopback/private addresses (the crAPI web/workshop services themselves).
+MECHANIC_API_TRUSTED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "MECHANIC_API_TRUSTED_HOSTS", "localhost,127.0.0.1,crapi-web,crapi-workshop"
+    ).split(",")
+    if host.strip()
+]
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = os.environ.get("API_GATEWAY_PASSWORD", "")
 
 # Application definition
 
@@ -99,7 +124,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Exact trusted origins (scheme://host[:port]) allowed to call this service
+# cross-origin, comma separated. Empty (default) means same-origin only: the web
+# UI reaches the workshop through its own reverse proxy. Wildcards are ignored.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and "*" not in origin
+]
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = bool(CORS_ALLOWED_ORIGINS)
 
 ROOT_URLCONF = "crapi_site.urls"
 
