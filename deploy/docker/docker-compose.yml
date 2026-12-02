@@ -10,6 +10,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# TLS: when TLS_ENABLED=true, the web, community, workshop and chatbot services
+# read server.crt / server.key from the directory ${TLS_CERTS_DIR:-./certs}
+# (mounted read-only at /app/certs). The key is never committed or baked into
+# images; create a local pair with services/gencert.sh or supply your own.
+
 services:
 
   crapi-identity:
@@ -71,6 +76,8 @@ services:
     image: crapi/crapi-community:${VERSION:-latest}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8087:8087"
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
@@ -111,6 +118,8 @@ services:
     image: crapi/crapi-workshop:${VERSION:-latest}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8000:8000"
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
@@ -156,6 +165,8 @@ services:
   crapi-chatbot:
     container_name: crapi-chatbot
     image: crapi/crapi-chatbot:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     environment:
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - SERVER_PORT=${CHATBOT_SERVER_PORT:-5002}
@@ -191,6 +202,8 @@ services:
   crapi-web:
     container_name: crapi-web
     image: crapi/crapi-web:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     ports:
       - "${LISTEN_IP:-127.0.0.1}:8888:80"
       - "${LISTEN_IP:-127.0.0.1}:30080:80"

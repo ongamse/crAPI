@@ -4,5 +4,10 @@ deploy/vagrant/.vagrant
 .vscode/
 *.local
 services/chatbot/db
-services/certs/
 docker-compose.local.yml
+# TLS private keys and certificates are supplied at runtime, never committed
+deploy/docker/certs/
+services/certs/
+services/**/server.key
+services/**/server.crt
+services/**/private.key

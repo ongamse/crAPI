@@ -16,6 +16,11 @@ imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 tlsEnabled: false
+# When tlsEnabled is true, a pre-created Secret with this name (keys server.crt
+# and server.key) must exist; it is mounted at /app/certs. No key is shipped in
+# the chart. Create it with: kubectl create secret generic crapi-tls
+# --from-file=server.crt=<crt> --from-file=server.key=<key>
+tlsSecretName: crapi-tls
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
