@@ -1,4 +1,5 @@
 import ipaddress
+import re
 import socket
 from base64 import b64encode
 from urllib.parse import urlsplit
@@ -7,6 +8,22 @@ from urllib.parse import urlsplit
 def basic_auth(username, password=""):
     token = b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
     return f"Basic {token}"
+
+
+_BEARER_AUTH_HEADER_RE = re.compile(r"Bearer [\x21-\x7e]+")
+
+
+def validate_bearer_auth_header(value):
+    """
+    Validate an Authorization header value before it is forwarded in an
+    outbound request header (header injection guard).
+    Only "Bearer <token>" is accepted; the token must be printable, non-space
+    ASCII, so CR/LF and other control characters are rejected.
+    :raises ValueError: when the value must not be forwarded
+    """
+    if not isinstance(value, str) or not _BEARER_AUTH_HEADER_RE.fullmatch(value):
+        raise ValueError("Invalid Authorization header.")
+    return value
 
 
 def validate_outbound_url(url, trusted_hosts=()):
