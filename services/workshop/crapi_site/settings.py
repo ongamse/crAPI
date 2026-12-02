@@ -61,7 +61,23 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (guards against DNS rebinding / Host header
+# attacks). Comma separated hostnames, no wildcard entries. The defaults cover
+# local access, the container health check and the in-stack service names the
+# web reverse proxy forwards as the Host header (docker compose / k8s / helm).
+DEFAULT_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    "crapi-web",
+]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and "*" not in host
+] or DEFAULT_ALLOWED_HOSTS
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 # Hosts the contact mechanic feature may call even when they resolve to

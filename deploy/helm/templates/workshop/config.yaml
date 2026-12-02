@@ -19,5 +19,6 @@ data:
     SERVER_PORT: {{ .Values.workshop.port | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | default "" | quote }}
+    ALLOWED_HOSTS: {{ join "," (concat (list "localhost" "127.0.0.1" "[::1]" "0.0.0.0" .Values.workshop.service.name .Values.web.service.name) (default (list) .Values.workshopExtraAllowedHosts)) | quote }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
