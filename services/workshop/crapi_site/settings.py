@@ -64,6 +64,15 @@ if LOG_LEVEL == "DEBUG":
 ALLOWED_HOSTS = ["*"]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+# Hosts the contact mechanic feature may call even when they resolve to
+# loopback/private addresses (the crAPI web/workshop services themselves).
+MECHANIC_API_TRUSTED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "MECHANIC_API_TRUSTED_HOSTS", "localhost,127.0.0.1,crapi-web,crapi-workshop"
+    ).split(",")
+    if host.strip()
+]
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
 
