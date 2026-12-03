@@ -9,6 +9,10 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 apiGatewayPassword:
 tlsEnabled: false
+# Comma separated browser origins allowed to call identity and workshop
+# (CORS). Leave empty to use the service defaults (localhost web ports).
+# Set this to the public URL of the web frontend, e.g. "https://crapi.example.com".
+corsAllowedOrigins: ""
 # Name of an existing Kubernetes TLS secret (keys tls.crt and tls.key) mounted
 # into the web, community, workshop and chatbot pods. Required only when
 # tlsEnabled is true. The private key is never stored in this repository.

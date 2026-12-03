@@ -113,7 +113,22 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Comma separated list of browser origins (the crAPI web frontend) allowed to
+# make cross-origin requests. Override with CORS_ALLOWED_ORIGINS. Wildcards
+# are never allowed.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://localhost:30080,https://localhost:30443,"
+        "http://127.0.0.1:8888,https://127.0.0.1:8443,"
+        "http://127.0.0.1:30080,https://127.0.0.1:30443",
+    ).split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+CORS_ALLOW_CREDENTIALS = False
 
 ROOT_URLCONF = "crapi_site.urls"
 
