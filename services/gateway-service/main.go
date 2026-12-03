@@ -8,6 +8,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -173,7 +174,23 @@ func main() {
 	http.HandleFunc("/v1/payment", GetPayMentInfo)
 	listen_addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Listening on %s", listen_addr)
-	err := http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	// Certificate and private key paths come from the environment; the key is
+	// never stored in the repository. TLS is only enabled when a key is present.
+	certFile := os.Getenv("TLS_CERTIFICATE")
+	if certFile == "" {
+		certFile = "server.crt"
+	}
+	keyFile := os.Getenv("TLS_KEY")
+	if keyFile == "" {
+		keyFile = "server.key"
+	}
+	var err error
+	if _, statErr := os.Stat(keyFile); statErr == nil {
+		err = http.ListenAndServeTLS(listen_addr, certFile, keyFile, nil)
+	} else {
+		log.Printf("TLS key %q not found, serving plain HTTP", keyFile)
+		err = http.ListenAndServe(listen_addr, nil)
+	}
 	if err != nil {
 		log.Fatal("ListenAndServe: ", err)
 	}

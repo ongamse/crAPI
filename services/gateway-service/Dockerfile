@@ -28,6 +28,11 @@ COPY --from=builder /app/server /app/server
 COPY --from=builder /app/public.crt /app/server.crt
 COPY --from=builder /app/private.key /app/server.key
 
+# Key pair generated at image build time (not committed); override at runtime
+# by mounting a key and setting TLS_CERTIFICATE / TLS_KEY.
+ENV TLS_CERTIFICATE=/app/server.crt
+ENV TLS_KEY=/app/server.key
+
 EXPOSE 443
 
 CMD ["/app/server"]

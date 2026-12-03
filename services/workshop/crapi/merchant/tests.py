@@ -134,6 +134,77 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_internal_mechanic_api_rejected(self):
+        """
+        points mechanic_api to loopback, metadata and non http urls
+        should get a bad request and no outgoing request
+        :return: None
+        """
+        for url in [
+            "http://127.0.0.1:8000/workshop/api/mechanic/receive_report",
+            "http://localhost/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[::1]/",
+            "http://user:pass@example.com/",
+            "file:///etc/passwd",
+            "ftp://example.com/",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+            self.assertEqual(res.status_code, 400, url)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+            mock_get.assert_not_called()
+
+    def test_authorization_header_forwarding(self):
+        """
+        the valid Authorization header of the caller is forwarded as is
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = "https://example.com"
+        with patch("crapi.merchant.views.is_allowed_mechanic_api") as allowed:
+            allowed.return_value = True
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                mock_get.return_value.status_code = 200
+                mock_get.return_value.json.return_value = {}
+                self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+        sent = mock_get.call_args.kwargs["headers"]["Authorization"]
+        self.assertEqual(sent, self.user_auth_headers["HTTP_AUTHORIZATION"])
+        # TLS certificate verification must never be disabled
+        self.assertIsNot(mock_get.call_args.kwargs.get("verify"), False)
+
+    def test_unsafe_authorization_header_not_forwarded(self):
+        """
+        get_safe_authorization_header returns None for CR/LF / control chars
+        :return: None
+        """
+        from types import SimpleNamespace
+        from crapi.merchant.views import get_safe_authorization_header
+
+        for value in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX",
+            "Bearer abc\x00",
+            "Bearer abc\x7f",
+            " leading",
+            "",
+            None,
+        ]:
+            request = SimpleNamespace(META={"HTTP_AUTHORIZATION": value})
+            self.assertIsNone(get_safe_authorization_header(request), repr(value))
+        request = SimpleNamespace(META={"HTTP_AUTHORIZATION": "Bearer abc.def-1"})
+        self.assertEqual(get_safe_authorization_header(request), "Bearer abc.def-1")
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic

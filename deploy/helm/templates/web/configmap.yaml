@@ -12,3 +12,7 @@ data:
   CHATBOT_SERVICE: {{ .Values.chatbot.service.name }}:{{ .Values.chatbot.port }}
   MAILHOG_WEB_SERVICE: {{ .Values.mailhog.webService.name }}:{{ .Values.mailhog.webPort }}
   TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
+  {{- if .Values.tlsEnabled }}
+  TLS_CERTIFICATE: /etc/crapi/tls/tls.crt
+  TLS_KEY: /etc/crapi/tls/tls.key
+  {{- end }}

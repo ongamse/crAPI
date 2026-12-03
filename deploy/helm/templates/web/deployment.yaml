@@ -18,6 +18,12 @@ spec:
         release: {{ .Release.Name }}
         {{- toYaml .Values.web.podLabels | nindent 8 }}
     spec:
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ required "tlsSecretName must be set when tlsEnabled is true (secret with tls.crt and tls.key)" .Values.tlsSecretName }}
+      {{- end }}
       containers:
         - name: {{ .Values.web.name }}
           image: {{ .Values.web.image }}:{{ .Chart.AppVersion }}
@@ -32,3 +38,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.web.config.name }}
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/crapi/tls
+              readOnly: true
+          {{- end }}

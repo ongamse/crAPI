@@ -61,7 +61,35 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated Host header values (hostnames only, no port) this service
+# accepts, to prevent DNS rebinding / Host header attacks. The default covers
+# the workshop service name used by the web proxy, the loopback names and the
+# 0.0.0.0 address used by the container health check. Override with
+# DJANGO_ALLOWED_HOSTS when the service is reached under another name. A "*"
+# wildcard entry is never accepted. Django's test runner adds "testserver"
+# itself.
+ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS",
+        "crapi-workshop,localhost,127.0.0.1,0.0.0.0,[::1]",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
+
+# Comma separated "host[:port]" values the contact mechanic feature may call
+# even when they resolve to non-public addresses. The default is the workshop
+# service itself (the web app sends its own receive_report url, which the
+# proxy rewrites to this service). Any other host must resolve to public
+# addresses only.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS",
+        "crapi-workshop:{}".format(os.environ.get("SERVER_PORT", "8000")),
+    ).split(",")
+    if host.strip()
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
@@ -99,7 +127,22 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Comma separated list of browser origins (the crAPI web frontend) allowed to
+# make cross-origin requests. Override with CORS_ALLOWED_ORIGINS. Wildcards
+# are never allowed.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://localhost:30080,https://localhost:30443,"
+        "http://127.0.0.1:8888,https://127.0.0.1:8443,"
+        "http://127.0.0.1:30080,https://127.0.0.1:30443",
+    ).split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+CORS_ALLOW_CREDENTIALS = False
 
 ROOT_URLCONF = "crapi_site.urls"
 
