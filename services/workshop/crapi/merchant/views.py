@@ -17,6 +17,7 @@ contains all the views related to Merchant
 """
 import ipaddress
 import logging
+import re
 import socket
 from urllib.parse import urlsplit
 
@@ -83,6 +84,23 @@ def is_allowed_mechanic_api(url):
     return True
 
 
+SAFE_HEADER_VALUE_PATTERN = re.compile(r"[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?")
+
+
+def get_safe_authorization_header(request):
+    """
+    returns the Authorization header of the incoming request if it is safe to
+    forward in an outgoing http header, None otherwise. Values containing CR/LF
+    or any other control or non printable ascii character are never forwarded
+    :param request: incoming http request
+    :returns the header value or None
+    """
+    value = request.META.get("HTTP_AUTHORIZATION")
+    if not isinstance(value, str) or not SAFE_HEADER_VALUE_PATTERN.fullmatch(value):
+        return None
+    return value
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -138,6 +156,7 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        authorization_header = get_safe_authorization_header(request)
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -145,7 +164,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization_header},
                     verify=False,
                     allow_redirects=False,
                 )
