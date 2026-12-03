@@ -180,6 +180,8 @@ class MerchantTestCase(TestCase):
                 )
         sent = mock_get.call_args.kwargs["headers"]["Authorization"]
         self.assertEqual(sent, self.user_auth_headers["HTTP_AUTHORIZATION"])
+        # TLS certificate verification must never be disabled
+        self.assertIsNot(mock_get.call_args.kwargs.get("verify"), False)
 
     def test_unsafe_authorization_header_not_forwarded(self):
         """
