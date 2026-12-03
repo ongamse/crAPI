@@ -156,6 +156,8 @@ You can change the smtp configuration if required however all emails with domain
    ```
 4. Visit `http://localhost:8888`
 
+**Note**: `DB_PASSWORD` must be set (in the environment or in the `.env` file) before starting the stack, e.g. `DB_PASSWORD="<choose-a-password>" docker compose -f docker-compose.yml --compatibility up -d`.
+
 **Note**: All emails are sent to mailhog service by default and can be checked on
 `http://localhost:8025`
 You can change the smtp configuration if required however all emails with domain **example.com** will still go to mailhog.
@@ -183,6 +185,10 @@ You can change the smtp configuration if required however all emails with domain
 
     helm install --namespace crapi crapi . --values values.yaml
     ```
+
+    The chart has no default passwords. Supply them at install time, e.g. `--set postgresdb.config.postgresPassword=... --set mongodb.config.mongoPassword=... --set workshop.config.secretKey=... --set identity.config.keyStorePassword=... --set identity.config.keyPassword=... --set chatbot.config.apiPassword=...`.
+
+    For the plain Kubernetes manifests in `deploy/k8s`, create the `crapi-db-secret` (keys `db-password`, `mongo-db-password`), `crapi-workshop-secret` (key `secret-key`) and `crapi-chatbot-db-secret` Secrets in the `crapi` namespace first.
 
 3. If using minikube, create a tunnel to initialize the LoadBalancers
     ```

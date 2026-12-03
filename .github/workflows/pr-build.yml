@@ -159,6 +159,10 @@ jobs:
       - name: Env seen
         run: env
 
+      - name: Generate ephemeral credentials
+        run: |
+             echo "DB_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+
       - name: Cleanup docker before running
         if: always()
         continue-on-error: true
@@ -215,6 +219,11 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+
+      - name: Generate ephemeral credentials
+        run: |
+          echo "DB_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
       - name: Start the database
         run: docker compose -f services/docker-database.yml up -d

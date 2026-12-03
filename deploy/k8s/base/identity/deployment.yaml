@@ -36,6 +36,14 @@ spec:
           envFrom:
               - configMapRef:
                   name: crapi-identity-configmap
+          # DB password comes from an externally provisioned Secret
+          # (crapi-db-secret, key: db-password). Not defined in this repo.
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-db-secret
+                  key: db-password
           resources:
             limits:
               cpu: "500m"

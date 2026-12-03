@@ -20,6 +20,14 @@ spec:
           envFrom:
             - configMapRef:
                 name: mongodb-config
+          # Password comes from an externally provisioned Secret
+          # (crapi-db-secret, key: mongo-db-password). Not defined in this repo.
+          env:
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-db-secret
+                  key: mongo-db-password
           volumeMounts:
             - mountPath: /data/db
               name: mongodb-data

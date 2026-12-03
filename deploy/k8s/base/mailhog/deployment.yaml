@@ -44,6 +44,16 @@ spec:
           envFrom:
             - configMapRef:
                 name: mailhog-configmap
+          # Mongo password comes from an externally provisioned Secret
+          # (crapi-db-secret, key: mongo-db-password). Not defined in this repo.
+          env:
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-db-secret
+                  key: mongo-db-password
+            - name: MH_MONGO_URI
+              value: "admin:$(MONGO_DB_PASSWORD)@mongodb:27017"
           resources:
             limits:
               cpu: "1"

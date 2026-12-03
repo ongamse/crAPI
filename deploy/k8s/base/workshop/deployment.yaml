@@ -34,6 +34,25 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-workshop-configmap
+        # Secrets come from externally provisioned Secrets
+        # (crapi-db-secret: db-password, mongo-db-password;
+        # crapi-workshop-secret: secret-key). Not defined in this repo.
+        env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-db-secret
+                  key: db-password
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-db-secret
+                  key: mongo-db-password
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-workshop-secret
+                  key: secret-key
         resources:
           limits:
             cpu: "256m"
