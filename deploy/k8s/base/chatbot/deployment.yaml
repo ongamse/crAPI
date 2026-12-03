@@ -21,6 +21,20 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-chatbot-configmap
+        # DB passwords come from an externally provisioned Secret
+        # (crapi-chatbot-db-secret, keys: db-password, mongo-db-password).
+        # It is intentionally not defined in this repo.
+        env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-chatbot-db-secret
+                  key: db-password
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-chatbot-db-secret
+                  key: mongo-db-password
         resources:
           limits:
             cpu: "500m"
