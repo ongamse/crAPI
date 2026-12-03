@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: No JWT signing key is committed to the repository. A persistent jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys` (it is git-ignored), or via the `JWKS` environment variable (base64 encoded JWKS JSON). If none is supplied, the identity service generates an ephemeral signing key at startup, so issued tokens become invalid after a restart.
 
 ## Docker and docker compose
 

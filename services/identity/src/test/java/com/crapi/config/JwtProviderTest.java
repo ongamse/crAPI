@@ -67,6 +67,15 @@ public class JwtProviderTest {
   }
 
   @Test
+  public void missingJwksGeneratesEphemeralKey() throws Exception {
+    JwtProvider ephemeral = new JwtProvider("");
+    Assert.assertTrue(ephemeral.getPublicJwkSet().contains("\"RSA\""));
+    Assert.assertFalse(ephemeral.getPublicJwkSet().contains("\"d\""));
+    String token = sign(signingKey, new JWSHeader.Builder(JWSAlgorithm.RS256).build());
+    Assert.assertFalse(ephemeral.validateJwtToken(token));
+  }
+
+  @Test
   public void validTokenIsAccepted() throws Exception {
     String token =
         sign(signingKey, new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("test-key").build());

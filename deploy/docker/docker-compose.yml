@@ -29,6 +29,9 @@ services:
       - SERVER_PORT=${IDENTITY_SERVER_PORT:-8080}
       - ENABLE_SHELL_INJECTION=${ENABLE_SHELL_INJECTION:-false}
       - JWT_SECRET=crapi
+      # Optional base64 JWKS JSON signing key; otherwise ./keys/jwks.json is used if present,
+      # else the service generates an ephemeral key at startup.
+      - JWKS=${JWKS:-}
       - MAILHOG_HOST=mailhog
       - MAILHOG_PORT=1025
       - MAILHOG_DOMAIN=example.com
