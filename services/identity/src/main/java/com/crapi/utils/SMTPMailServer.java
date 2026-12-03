@@ -21,6 +21,7 @@ import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.*;
 import java.util.Date;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,9 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class SMTPMailServer {
+  private static final Pattern CONTROL_CHARS =
+      Pattern.compile("[\\p{Cntrl}\\u0085\\u2028\\u2029]");
+
   @Autowired MailConfiguration mailConfiguration;
 
   @Autowired MailHogConfiguration mailhogConfiguration;
@@ -42,8 +46,13 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
-      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = parseSingleRecipient(sendMail);
+      if (emails == null) {
+        log.error("sendMail: invalid recipient address, mail not sent");
+        return;
+      }
+      String safeSubject = sanitizeHeaderValue(subject);
+      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, emails[0].getAddress());
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -62,24 +71,48 @@ public class SMTPMailServer {
       }
       if (!useMailHog) {
         session = mailConfiguration.sendmail();
-        log.info("Using Mail Configuration for sending email: " + sendMail);
+        log.info("Using Mail Configuration for sending email: " + emails[0].getAddress());
       }
 
       Message msg = new MimeMessage(session);
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
-
-      MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
 
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Strictly parse and validate a single recipient address. Rejects control characters (CR/LF
+   * header injection), address lists (extra recipients) and anything that is not RFC 822 valid.
+   *
+   * @return one-element array, or null when the address is not acceptable
+   */
+  private static InternetAddress[] parseSingleRecipient(String recipient) {
+    if (recipient == null || CONTROL_CHARS.matcher(recipient).find()) {
+      return null;
+    }
+    try {
+      InternetAddress[] parsed = InternetAddress.parse(recipient.trim(), true);
+      if (parsed.length != 1 || parsed[0].isGroup()) {
+        return null;
+      }
+      parsed[0].validate();
+      return parsed;
+    } catch (AddressException e) {
+      return null;
+    }
+  }
+
+  /** Replace CR/LF and other control characters so a value cannot start a new mail header. */
+  private static String sanitizeHeaderValue(String value) {
+    return value == null ? "" : CONTROL_CHARS.matcher(value).replaceAll(" ");
   }
 }
