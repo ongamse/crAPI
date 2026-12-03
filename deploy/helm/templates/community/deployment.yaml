@@ -42,6 +42,12 @@ spec:
             - "service"
             - {{ .Values.identity.service.name | quote }}
       {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ required "tlsSecretName must be set when tlsEnabled is true (secret with tls.crt and tls.key)" .Values.tlsSecretName }}
+      {{- end }}
       containers:
         - name: {{ .Values.community.name }}
           image: {{ .Values.community.image }}:{{ .Chart.AppVersion }}
@@ -54,4 +60,10 @@ spec:
           {{- if .Values.community.resources }}
           resources:
             {{- toYaml .Values.community.resources | nindent 12 }}
+          {{- end }}
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/crapi/tls
+              readOnly: true
           {{- end }}

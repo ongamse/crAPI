@@ -35,6 +35,12 @@ spec:
             - "service"
             - {{ .Values.community.service.name | quote }}
       {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ required "tlsSecretName must be set when tlsEnabled is true (secret with tls.crt and tls.key)" .Values.tlsSecretName }}
+      {{- end }}
       containers:
         - name: {{ .Values.workshop.name }}
           image: {{ .Values.workshop.image }}:{{ .Chart.AppVersion }}
@@ -53,3 +59,9 @@ spec:
               port: {{ .Values.workshop.port }}
             initialDelaySeconds: 15
             periodSeconds: 10
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/crapi/tls
+              readOnly: true
+          {{- end }}

@@ -8,6 +8,9 @@ apiGatewayServiceInstall: false
 enableLog4j: true
 enableShellInjection: true
 tlsEnabled: true
+# Existing TLS secret (tls.crt and tls.key) created out-of-band, e.g.
+# kubectl create secret tls <name> --cert=server.crt --key=server.key
+tlsSecretName: ""
 
 web:
   image: crapi/crapi-web

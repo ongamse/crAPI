@@ -27,3 +27,7 @@ data:
     API_USER: {{ .Values.chatbot.config.apiUser | quote }}
     API_PASSWORD: {{ required "chatbot.config.apiPassword must be set" .Values.chatbot.config.apiPassword | quote }}
     OPENAPI_SPEC: {{ .Values.chatbot.config.openapiSpec | quote }}
+    {{- if .Values.tlsEnabled }}
+    TLS_CERTIFICATE: /etc/crapi/tls/tls.crt
+    TLS_KEY: /etc/crapi/tls/tls.key
+    {{- end }}

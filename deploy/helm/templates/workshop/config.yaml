@@ -23,3 +23,7 @@ data:
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
+    {{- if .Values.tlsEnabled }}
+    TLS_CERTIFICATE: /etc/crapi/tls/tls.crt
+    TLS_KEY: /etc/crapi/tls/tls.key
+    {{- end }}

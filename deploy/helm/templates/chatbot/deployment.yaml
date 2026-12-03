@@ -45,6 +45,12 @@ spec:
           args:
             - "service"
             - {{ .Values.chromadb.service.name | quote }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ required "tlsSecretName must be set when tlsEnabled is true (secret with tls.crt and tls.key)" .Values.tlsSecretName }}
+      {{- end }}
       containers:
         - name: {{ .Values.chatbot.name }}
           image: {{ .Values.chatbot.image }}:{{ .Chart.AppVersion }}
@@ -63,3 +69,9 @@ spec:
               port: {{ .Values.chatbot.port }}
             initialDelaySeconds: 15
             periodSeconds: 10
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/crapi/tls
+              readOnly: true
+          {{- end }}

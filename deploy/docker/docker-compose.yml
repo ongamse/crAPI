@@ -86,8 +86,12 @@ services:
       - MONGO_DB_PASSWORD=crapisecretpassword
       - MONGO_DB_NAME=crapi
       - TLS_ENABLED=${TLS_ENABLED:-false}
-      - TLS_CERTIFICATE=certs/server.crt
-      - TLS_KEY=certs/server.key
+      # Certificate and private key are mounted at runtime (see TLS_CERT_DIR);
+      # they are only read when TLS_ENABLED is true.
+      - TLS_CERTIFICATE=/etc/crapi/tls/server.crt
+      - TLS_KEY=/etc/crapi/tls/server.key
+    volumes:
+      - ${TLS_CERT_DIR:-./tls}:/etc/crapi/tls:ro
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -128,13 +132,17 @@ services:
       - SECRET_KEY=crapi
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - TLS_ENABLED=${TLS_ENABLED:-false}
-      - TLS_CERTIFICATE=certs/server.crt
-      - TLS_KEY=certs/server.key
+      # Certificate and private key are mounted at runtime (see TLS_CERT_DIR);
+      # they are only read when TLS_ENABLED is true.
+      - TLS_CERTIFICATE=/etc/crapi/tls/server.crt
+      - TLS_KEY=/etc/crapi/tls/server.key
       # Optional CA bundle path used to verify outgoing TLS connections
       # (identity, API gateway). Needed when those use a private CA or
       # self-signed certificate. Mount the bundle into the container.
       - REQUESTS_CA_BUNDLE=${REQUESTS_CA_BUNDLE:-}
       - FILES_LIMIT=1000
+    volumes:
+      - ${TLS_CERT_DIR:-./tls}:/etc/crapi/tls:ro
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -158,8 +166,12 @@ services:
   crapi-chatbot:
     container_name: crapi-chatbot
     image: crapi/crapi-chatbot:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERT_DIR:-./tls}:/etc/crapi/tls:ro
     environment:
       - TLS_ENABLED=${TLS_ENABLED:-false}
+      - TLS_CERTIFICATE=/etc/crapi/tls/server.crt
+      - TLS_KEY=/etc/crapi/tls/server.key
       - SERVER_PORT=${CHATBOT_SERVER_PORT:-5002}
       - WEB_SERVICE=crapi-web
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
@@ -205,6 +217,10 @@ services:
       - CHATBOT_SERVICE=crapi-chatbot:${CHATBOT_SERVER_PORT:-5002}
       - MAILHOG_WEB_SERVICE=mailhog:8025
       - TLS_ENABLED=${TLS_ENABLED:-false}
+      - TLS_CERTIFICATE=/etc/crapi/tls/server.crt
+      - TLS_KEY=/etc/crapi/tls/server.key
+    volumes:
+      - ${TLS_CERT_DIR:-./tls}:/etc/crapi/tls:ro
     depends_on:
       crapi-community:
         condition: service_healthy
