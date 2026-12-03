@@ -61,7 +61,21 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated Host header values (hostnames only, no port) this service
+# accepts, to prevent DNS rebinding / Host header attacks. The default covers
+# the workshop service name used by the web proxy, the loopback names and the
+# 0.0.0.0 address used by the container health check. Override with
+# DJANGO_ALLOWED_HOSTS when the service is reached under another name. A "*"
+# wildcard entry is never accepted. Django's test runner adds "testserver"
+# itself.
+ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS",
+        "crapi-workshop,localhost,127.0.0.1,0.0.0.0,[::1]",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 # Comma separated "host[:port]" values the contact mechanic feature may call
 # even when they resolve to non-public addresses. The default is the workshop

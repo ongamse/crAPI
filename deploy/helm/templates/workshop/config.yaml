@@ -20,6 +20,7 @@ data:
     MONGO_DB_PASSWORD: {{ required "mongodb.config.mongoPassword must be set" .Values.mongodb.config.mongoPassword | quote }}
     MONGO_DB_NAME: {{ .Values.mongodb.config.mongoDbName }}
     SERVER_PORT: {{ .Values.workshop.port | quote }}
+    DJANGO_ALLOWED_HOSTS: {{ printf "%s,localhost,127.0.0.1,0.0.0.0,[::1]" .Values.workshop.service.name | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
