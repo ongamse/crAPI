@@ -63,6 +63,20 @@ if LOG_LEVEL == "DEBUG":
 
 ALLOWED_HOSTS = ["*"]
 
+# Comma separated "host[:port]" values the contact mechanic feature may call
+# even when they resolve to non-public addresses. The default is the workshop
+# service itself (the web app sends its own receive_report url, which the
+# proxy rewrites to this service). Any other host must resolve to public
+# addresses only.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS",
+        "crapi-workshop:{}".format(os.environ.get("SERVER_PORT", "8000")),
+    ).split(",")
+    if host.strip()
+]
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
