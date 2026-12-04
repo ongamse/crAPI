@@ -114,7 +114,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Exact origins (scheme://host[:port]) allowed to call this API cross-origin,
+# supplied as a comma separated list. Empty means same-origin only. A wildcard
+# is never accepted and credentials are never allowed cross-origin.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and "*" not in origin
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 

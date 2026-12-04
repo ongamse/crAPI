@@ -17,6 +17,8 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 apiGatewayPassword:
 tlsEnabled: false
+# Comma separated exact origins allowed cross-origin by identity/workshop (empty = same-origin only; no wildcard).
+corsAllowedOrigins: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO

@@ -22,4 +22,5 @@ data:
     {{- if .Values.workshop.config.tlsCaBundle }}
     TLS_CA_BUNDLE: {{ .Values.workshop.config.tlsCaBundle | quote }}
     {{- end }}
+    CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | default "" | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
