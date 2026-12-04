@@ -61,7 +61,18 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (prevents DNS rebinding / Host header attacks).
+# Comma separated hostnames (without port); override via the ALLOWED_HOSTS env
+# variable for other deployments. A bare wildcard is never accepted.
+# 0.0.0.0 is the host used by the container health check (health.sh).
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,0.0.0.0,crapi-workshop,crapi-web,crapi-identity",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 # TLS certificate verification for outbound HTTPS calls (API gateway, identity).

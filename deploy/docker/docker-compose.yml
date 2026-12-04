@@ -139,6 +139,8 @@ services:
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key
       - FILES_LIMIT=1000
+      # Comma separated Host header allowlist for the workshop service (no wildcard).
+      - ALLOWED_HOSTS=${WORKSHOP_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,crapi-workshop,crapi-web,crapi-identity}
       # Comma separated exact origins allowed cross-origin (empty = same-origin only; no wildcard).
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
     depends_on:

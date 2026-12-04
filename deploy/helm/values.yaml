@@ -136,6 +136,9 @@ workshop:
     mongoDbDriver: mongodb
     secretKey: ""
     filesLimit: 1000
+    # Extra comma separated hostnames accepted in the Host header of the workshop service
+    # (in addition to the in-cluster service names). Wildcards are not accepted.
+    extraAllowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
