@@ -42,8 +42,21 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
-      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
+      if (containsControlChars(sendMail, false)
+          || containsControlChars(subject, false)
+          || containsControlChars(body, true)) {
+        log.error("sendMail rejected: control characters in recipient, subject or body");
+        return;
+      }
       InternetAddress[] emails = InternetAddress.parse(sendMail);
+      if (emails.length == 0) {
+        log.error("sendMail rejected: no recipient address");
+        return;
+      }
+      for (InternetAddress emailAddress : emails) {
+        emailAddress.validate();
+      }
+      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,7 +82,7 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
@@ -81,5 +94,27 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Detects CR/LF and other control characters that could be used for header injection.
+   *
+   * @param value value to check; null is treated as safe
+   * @param allowWhitespace whether tab/CR/LF are tolerated (e.g. for message bodies)
+   */
+  static boolean containsControlChars(String value, boolean allowWhitespace) {
+    if (value == null) {
+      return false;
+    }
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (allowWhitespace && (c == '\t' || c == '\r' || c == '\n')) {
+        continue;
+      }
+      if (Character.isISOControl(c) || (int) c == 0x2028 || (int) c == 0x2029) {
+        return true;
+      }
+    }
+    return false;
   }
 }
