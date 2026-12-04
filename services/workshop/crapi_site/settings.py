@@ -64,6 +64,10 @@ if LOG_LEVEL == "DEBUG":
 ALLOWED_HOSTS = ["*"]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+# TLS certificate verification for outbound HTTPS calls (API gateway, identity).
+# Verification is always on; set TLS_CA_BUNDLE to the path of a CA bundle file
+# when the peers use certificates issued by a private CA.
+OUTBOUND_TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 # Hosts (hostname or hostname:port) that the contact mechanic feature may call
 # back to (SSRF allowlist). Override via env for other deployments.
 MECHANIC_API_ALLOWED_HOSTS = [

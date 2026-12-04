@@ -43,6 +43,8 @@ services:
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
+      # Add -Djavax.net.ssl.trustStore=<path> -Djavax.net.ssl.trustStorePassword=<pw> to trust a private CA.
+      - JAVA_TOOL_OPTIONS=${IDENTITY_JAVA_TOOL_OPTIONS:--Xmx128m}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
       - TLS_KEYSTORE=classpath:certs/server.p12
@@ -129,6 +131,8 @@ services:
       - SECRET_KEY=${WORKSHOP_SECRET_KEY:?Set WORKSHOP_SECRET_KEY in the environment}
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      # Optional path (inside the container) to a CA bundle that signs the API gateway / identity certificates.
+      - TLS_CA_BUNDLE=${TLS_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key

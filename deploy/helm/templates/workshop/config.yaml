@@ -19,4 +19,7 @@ data:
     SERVER_PORT: {{ .Values.workshop.port | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
+    {{- if .Values.workshop.config.tlsCaBundle }}
+    TLS_CA_BUNDLE: {{ .Values.workshop.config.tlsCaBundle | quote }}
+    {{- end }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
