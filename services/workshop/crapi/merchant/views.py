@@ -64,6 +64,19 @@ def is_allowed_mechanic_api(url):
     return port is not None and f"{hostname}:{port}" in allowed_hosts
 
 
+def is_safe_header_value(value):
+    """
+    checks that a client-derived value can be placed in an outbound HTTP header
+    without header injection: must be a str with no CR, LF, NUL or other
+    control characters (horizontal tab is allowed)
+    :param value: header value derived from the client request
+    :returns True if the value is safe to send, False otherwise
+    """
+    if not isinstance(value, str):
+        return False
+    return all(ch == "\t" or (ord(ch) >= 0x20 and ord(ch) != 0x7F) for ch in value)
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -119,6 +132,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        authorization = request.META.get("HTTP_AUTHORIZATION")
+        if authorization is not None and not is_safe_header_value(authorization):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -127,7 +153,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     params=request_data,
                     allow_redirects=False,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization},
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:

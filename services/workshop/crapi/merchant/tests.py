@@ -27,6 +27,7 @@ import bcrypt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
+from crapi.merchant.views import is_safe_header_value
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
 
 
@@ -127,6 +128,22 @@ class MerchantTestCase(TestCase):
                 )
                 mock_get.assert_not_called()
             self.assertEqual(res.status_code, 400, url)
+
+    def test_unsafe_header_values_rejected(self):
+        """
+        header values containing CR/LF or other control characters must not be
+        forwarded in outbound request headers
+        :return: None
+        """
+        for value in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\x00",
+            "Bearer abc\x7f",
+            None,
+        ]:
+            self.assertFalse(is_safe_header_value(value), repr(value))
+        self.assertTrue(is_safe_header_value("Bearer abc.def-ghi_123"))
 
     def test_max_retries_exceeded(self):
         """
