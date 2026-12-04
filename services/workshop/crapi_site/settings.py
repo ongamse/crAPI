@@ -75,7 +75,8 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if host.strip()
 ]
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+# Supplied via the environment; the previous literal value is in git history and must be rotated.
+API_GATEWAY_PASSWORD = os.environ.get("API_GATEWAY_PASSWORD", "")
 
 # Application definition
 
