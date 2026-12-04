@@ -6,7 +6,8 @@
 #   helm install crapi ./deploy/helm \
 #     --set postgresdb.config.postgresPassword=... --set mongodb.config.mongoPassword=... \
 #     --set workshop.config.secretKey=... --set apiGatewayPassword=... \
-#     --set identity.config.keyStorePassword=... --set identity.config.keyPassword=...
+#     --set identity.config.keyStorePassword=... --set identity.config.keyPassword=... \
+#     --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
 # (the identity keystore passwords are only required when tlsEnabled is true).
 # Values previously committed to this file remain in git history and must be rotated.
 secretName: crapi-secrets
@@ -64,7 +65,9 @@ identity:
       app: crapi-identity
   jwtKeySecret:
     name: jwt-key-secret
-    file: keys/jwks.json
+    # Contents of the JWKS file (RSA private key, RS256). Never commit it; supply at install time:
+    #   --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
+    jwks: ""
     labels:
       app: crapi-identity
   config:

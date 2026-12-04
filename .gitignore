@@ -11,3 +11,7 @@ services/*/src/main/resources/certs/server.key
 services/gateway-service/server.key
 services/gateway-service/private.key
 docker-compose.local.yml
+
+# JWKS signing keys (private RSA key) are supplied per deployment; never commit them
+deploy/*/keys/jwks.json
+services/identity/jwks.json

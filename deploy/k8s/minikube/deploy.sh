@@ -16,6 +16,7 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
+[ -f ../keys/jwks.json ] || { echo "Missing ../keys/jwks.json: provide your own JWKS (RSA, RS256) file" >&2; exit 1; }
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
 # Credentials are supplied via the environment (never committed).
 kubectl create -n crapi secret generic crapi-secrets \

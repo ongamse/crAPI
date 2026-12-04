@@ -172,6 +172,13 @@ jobs:
         continue-on-error: true
         run:  docker compose -f deploy/docker/docker-compose.yml down --volumes --remove-orphans
 
+      - name: Generate ephemeral JWKS signing key
+        run: |
+             pip install jwcrypto
+             mkdir -p deploy/docker/keys
+             python3 -c "from jwcrypto import jwk; k=jwk.JWK.generate(kty='RSA', size=2048, alg='RS256', use='sig'); k['kid']=k.thumbprint(); print(k.export(private_key=True))" > deploy/docker/keys/jwks.json
+             python3 -c "import json; d=json.load(open('deploy/docker/keys/jwks.json')); json.dump({'keys':[d]}, open('deploy/docker/keys/jwks.json','w'))"
+
       - name: Run crAPI using built images
         run: |
              cd deploy/docker
