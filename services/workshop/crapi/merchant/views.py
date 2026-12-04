@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +36,32 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+ALLOWED_MECHANIC_API_SCHEMES = ("http", "https")
+
+
+def is_allowed_mechanic_api(url):
+    """
+    checks that the mechanic_api url is http(s) and that its host (or host:port)
+    is listed in settings.MECHANIC_API_ALLOWED_HOSTS
+    :param url: url supplied by the client
+    :returns True if the url may be requested, False otherwise
+    """
+    if not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url.strip())
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme.lower() not in ALLOWED_MECHANIC_API_SCHEMES or not hostname:
+        return False
+    hostname = hostname.lower()
+    allowed_hosts = settings.MECHANIC_API_ALLOWED_HOSTS
+    if hostname in allowed_hosts:
+        return True
+    return port is not None and f"{hostname}:{port}" in allowed_hosts
 
 
 class ContactMechanicView(APIView):
@@ -79,14 +106,27 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = request_data["mechanic_api"]
+        if not is_allowed_mechanic_api(request_url):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
+                    allow_redirects=False,
                     headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
                     verify=False,
                 )
