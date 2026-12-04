@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: A jwks key is required and is not shipped with the repository (the private key must never be committed). Generate your own RSA (RS256) JWKS and pass it by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys` (helm: `--set-file identity.jwtKeySecret.jwks=/path/to/jwks.json`). For example: `python3 -c "from jwcrypto import jwk; k=jwk.JWK.generate(kty='RSA', size=2048, alg='RS256', use='sig'); k['kid']=k.thumbprint(); print(k.export(private_key=True))"`, then wrap the output as `{"keys": [<key>]}` (requires `pip install jwcrypto`).
 
 ## Docker and docker compose
 

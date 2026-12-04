@@ -61,11 +61,37 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (prevents DNS rebinding / Host header attacks).
+# Comma separated hostnames (without port); override via the ALLOWED_HOSTS env
+# variable for other deployments. A bare wildcard is never accepted.
+# 0.0.0.0 is the host used by the container health check (health.sh).
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,0.0.0.0,crapi-workshop,crapi-web,crapi-identity",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+# TLS certificate verification for outbound HTTPS calls (API gateway, identity).
+# Verification is always on; set TLS_CA_BUNDLE to the path of a CA bundle file
+# when the peers use certificates issued by a private CA.
+OUTBOUND_TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
+# Hosts (hostname or hostname:port) that the contact mechanic feature may call
+# back to (SSRF allowlist). Override via env for other deployments.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS",
+        "localhost,127.0.0.1,crapi-workshop,crapi-web,crapi-identity",
+    ).split(",")
+    if host.strip()
+]
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+# Supplied via the environment; the previous literal value is in git history and must be rotated.
+API_GATEWAY_PASSWORD = os.environ.get("API_GATEWAY_PASSWORD", "")
 
 # Application definition
 
@@ -99,7 +125,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Exact origins (scheme://host[:port]) allowed to call this API cross-origin,
+# supplied as a comma separated list. Empty means same-origin only. A wildcard
+# is never accepted and credentials are never allowed cross-origin.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and "*" not in origin
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 

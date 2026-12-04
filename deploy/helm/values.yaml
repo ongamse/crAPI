@@ -2,7 +2,15 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
+# Credentials are NOT committed. Supply them at install time, for example:
+#   helm install crapi ./deploy/helm \
+#     --set postgresdb.config.postgresPassword=... --set mongodb.config.mongoPassword=... \
+#     --set workshop.config.secretKey=... --set apiGatewayPassword=... \
+#     --set identity.config.keyStorePassword=... --set identity.config.keyPassword=... \
+#     --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
+# (the identity keystore passwords are only required when tlsEnabled is true).
+# Values previously committed to this file remain in git history and must be rotated.
+secretName: crapi-secrets
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
@@ -10,6 +18,8 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 apiGatewayPassword:
 tlsEnabled: false
+# Comma separated exact origins allowed cross-origin by identity/workshop (empty = same-origin only; no wildcard).
+corsAllowedOrigins: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -55,7 +65,9 @@ identity:
       app: crapi-identity
   jwtKeySecret:
     name: jwt-key-secret
-    file: keys/jwks.json
+    # Contents of the JWKS file (RSA private key, RS256). Never commit it; supply at install time:
+    #   --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
+    jwks: ""
     labels:
       app: crapi-identity
   config:
@@ -74,8 +86,8 @@ identity:
     smtpStartTLS: true
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
-    keyStorePassword: passw0rd
-    keyPassword: passw0rd
+    keyStorePassword: ""
+    keyPassword: ""
     keyAlias: identity
   deploymentLabels:
     app: crapi-identity
@@ -125,8 +137,11 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
+    secretKey: ""
     filesLimit: 1000
+    # Extra comma separated hostnames accepted in the Host header of the workshop service
+    # (in addition to the in-cluster service names). Wildcards are not accepted.
+    extraAllowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
@@ -151,10 +166,11 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
+    # Documented demo admin account that crAPI seeds itself (not a deployment secret);
+    # it must match the seeded account for the chatbot to log in.
     apiPassword: Admin!123
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
@@ -233,9 +249,8 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    mongoPassword: ""
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +293,7 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
+    postgresPassword: ""
     postgresDbName: crapi
   storage:
     # type: "manual"

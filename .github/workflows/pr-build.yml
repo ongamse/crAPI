@@ -29,6 +29,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Generate ephemeral CI credentials
+        run: |
+          for var in DB_PASSWORD MONGO_DB_PASSWORD WORKSHOP_SECRET_KEY API_GATEWAY_PASSWORD; do
+            value="$(openssl rand -hex 16)"
+            echo "::add-mask::${value}"
+            echo "${var}=${value}" >> "${GITHUB_ENV}"
+          done
+
       - name: Env seen prerun
         run: env
 
@@ -164,6 +172,13 @@ jobs:
         continue-on-error: true
         run:  docker compose -f deploy/docker/docker-compose.yml down --volumes --remove-orphans
 
+      - name: Generate ephemeral JWKS signing key
+        run: |
+             pip install jwcrypto
+             mkdir -p deploy/docker/keys
+             python3 -c "from jwcrypto import jwk; k=jwk.JWK.generate(kty='RSA', size=2048, alg='RS256', use='sig'); k['kid']=k.thumbprint(); print(k.export(private_key=True))" > deploy/docker/keys/jwks.json
+             python3 -c "import json; d=json.load(open('deploy/docker/keys/jwks.json')); json.dump({'keys':[d]}, open('deploy/docker/keys/jwks.json','w'))"
+
       - name: Run crAPI using built images
         run: |
              cd deploy/docker
@@ -199,6 +214,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Generate ephemeral CI credentials
+        run: |
+          for var in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD; do
+            value="$(openssl rand -hex 16)"
+            echo "::add-mask::${value}"
+            echo "${var}=${value}" >> "${GITHUB_ENV}"
+          done
 
       - name: Setup Python
         uses: actions/setup-python@v5

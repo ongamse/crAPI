@@ -16,7 +16,14 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
+[ -f ../keys/jwks.json ] || { echo "Missing ../keys/jwks.json: provide your own JWKS (RSA, RS256) file" >&2; exit 1; }
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+# Credentials are supplied via the environment (never committed).
+kubectl create -n crapi secret generic crapi-secrets \
+  --from-literal=DB_PASSWORD="${DB_PASSWORD:?Set DB_PASSWORD}" \
+  --from-literal=MONGO_DB_PASSWORD="${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD}" \
+  --from-literal=SECRET_KEY="${WORKSHOP_SECRET_KEY:?Set WORKSHOP_SECRET_KEY}" \
+  --from-literal=API_GATEWAY_PASSWORD="${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD}"
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
 kubectl apply -n crapi -f ../base/postgres

@@ -23,12 +23,14 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in the environment}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - SERVER_PORT=${IDENTITY_SERVER_PORT:-8080}
       - ENABLE_SHELL_INJECTION=${ENABLE_SHELL_INJECTION:-false}
       - JWT_SECRET=crapi
+      # Comma separated exact origins allowed cross-origin (empty = same-origin only; no wildcard).
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
       - MAILHOG_HOST=mailhog
       - MAILHOG_PORT=1025
       - MAILHOG_DOMAIN=example.com
@@ -42,6 +44,9 @@ services:
       - JWT_EXPIRATION=604800000
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
+      # Add -Djavax.net.ssl.trustStore=<path> -Djavax.net.ssl.trustStorePassword=<pw> to trust a private CA.
+      - JAVA_TOOL_OPTIONS=${IDENTITY_JAVA_TOOL_OPTIONS:--Xmx128m}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
       - TLS_KEYSTORE=classpath:certs/server.p12
@@ -76,14 +81,14 @@ services:
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in the environment}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - SERVER_PORT=${COMMUNITY_SERVER_PORT:-8087}
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in the environment}
       - MONGO_DB_NAME=crapi
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
@@ -116,21 +121,28 @@ services:
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in the environment}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - SERVER_PORT=${WORKSHOP_SERVER_PORT:-8000}
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in the environment}
       - MONGO_DB_NAME=crapi
-      - SECRET_KEY=crapi
+      - SECRET_KEY=${WORKSHOP_SECRET_KEY:?Set WORKSHOP_SECRET_KEY in the environment}
+      - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      # Optional path (inside the container) to a CA bundle that signs the API gateway / identity certificates.
+      - TLS_CA_BUNDLE=${TLS_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key
       - FILES_LIMIT=1000
+      # Comma separated Host header allowlist for the workshop service (no wildcard).
+      - ALLOWED_HOSTS=${WORKSHOP_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,crapi-workshop,crapi-web,crapi-identity}
+      # Comma separated exact origins allowed cross-origin (empty = same-origin only; no wildcard).
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -161,13 +173,13 @@ services:
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in the environment}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in the environment}
       - MONGO_DB_NAME=crapi
       - API_USER=admin@example.com
       - API_PASSWORD=Admin!123
@@ -225,7 +237,7 @@ services:
     command: ["postgres", "-c", "max_connections=500"]
     environment:
       POSTGRES_USER: admin
-      POSTGRES_PASSWORD: crapisecretpassword
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the environment}
       POSTGRES_DB: crapi
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:5432:5432"
@@ -247,7 +259,7 @@ services:
     image: 'mongo:4.4'
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: crapisecretpassword
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in the environment}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:27017:27017"
     healthcheck:
@@ -285,7 +297,7 @@ services:
     container_name: mailhog
     image: crapi/mailhog:${VERSION:-latest}
     environment:
-      MH_MONGO_URI: admin:crapisecretpassword@mongodb:27017
+      MH_MONGO_URI: admin:${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD in the environment}@mongodb:27017
       MH_STORAGE: mongodb
     ports:
       #  - "127.0.0.1:1025:1025" # smtp server
@@ -304,6 +316,8 @@ services:
   api.mypremiumdealership.com:
     container_name: api.mypremiumdealership.com
     image: crapi/gateway-service:${VERSION:-latest}
+    environment:
+      - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8443:443" # https
     healthcheck:

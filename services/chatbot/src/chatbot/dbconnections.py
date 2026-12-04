@@ -1,7 +1,9 @@
 import os
 
 MONGO_USER = os.environ.get("MONGO_DB_USER", "admin")
-MONGO_PASSWORD = os.environ.get("MONGO_DB_PASSWORD", "crapisecretpassword")
+# Credential must be supplied via the environment (no in-code default).
+# The previous default was committed to git history and should be rotated.
+MONGO_PASSWORD = os.environ["MONGO_DB_PASSWORD"]
 MONGO_HOST = os.environ.get("MONGO_DB_HOST", "mongodb")
 MONGO_PORT = os.environ.get("MONGO_DB_PORT", "27017")
 MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "crapi")
