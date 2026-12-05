@@ -21,4 +21,5 @@ data:
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
     MECHANIC_API_ALLOWED_HOSTS: {{ .Values.workshop.config.mechanicApiAllowedHosts | default "" | quote }}
+    ALLOWED_HOSTS: {{ printf "localhost,127.0.0.1,[::1],0.0.0.0,%s%s" .Values.workshop.service.name (ternary "" (printf ",%s" .Values.workshop.config.extraAllowedHosts) (empty .Values.workshop.config.extraAllowedHosts)) | quote }}
     CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | quote }}
