@@ -42,8 +42,16 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      // Reject header/recipient injection (CR/LF) and require strict RFC822 addresses.
+      if (sendMail == null || containsLineBreak(sendMail)) {
+        throw new AddressException("Invalid recipient address");
+      }
+      InternetAddress[] emails = InternetAddress.parse(sendMail, true);
+      for (InternetAddress validated : emails) {
+        validated.validate();
+      }
+      String safeSubject = sanitizeHeaderValue(subject);
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,8 +77,8 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
@@ -81,5 +89,14 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  private static boolean containsLineBreak(String value) {
+    return value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0;
+  }
+
+  /** Remove CR/LF so a value can never terminate a mail header and inject new ones. */
+  private static String sanitizeHeaderValue(String value) {
+    return value == null ? "" : value.replaceAll("[\\r\\n]+", " ");
   }
 }
