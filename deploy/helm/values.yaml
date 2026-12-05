@@ -2,14 +2,21 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
+# Name of the Secret holding generated credentials (see templates/secrets.yaml).
+secretName: crapi-secrets
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Credentials below are generated at install time when left empty. Override with
+# --set (never commit real values): apiGatewayPassword, workshop.config.secretKey,
+# postgresdb.config.postgresPassword, mongodb.config.mongoPassword.
+apiGatewayPassword: ""
 tlsEnabled: false
+# Comma separated explicit list of origins allowed for CORS on identity/workshop.
+# Set to the public URL(s) of the crAPI web UI.
+corsAllowedOrigins: "http://localhost:8888,https://localhost:8443,http://127.0.0.1:8888,https://127.0.0.1:8443,http://localhost:30080,https://localhost:30443"
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -125,8 +132,11 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
+    secretKey: ""
     filesLimit: 1000
+    # Extra comma separated Host header values accepted by the workshop service
+    # (in addition to localhost and the service name).
+    extraAllowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
@@ -151,7 +161,6 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
@@ -233,9 +242,8 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    mongoPassword: ""
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +286,7 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
+    postgresPassword: ""
     postgresDbName: crapi
   storage:
     # type: "manual"

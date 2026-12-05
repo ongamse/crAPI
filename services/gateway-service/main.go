@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -151,10 +153,13 @@ func GetPayMentInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func checkCreds(user string, pass string) bool {
-	if user == "vendorcrapi" && pass == "Pa$$4Vendor_1" {
-		return true
+	expected := os.Getenv("API_GATEWAY_PASSWORD")
+	if expected == "" {
+		return false
 	}
-	return false
+	userOk := subtle.ConstantTimeCompare([]byte(user), []byte("vendorcrapi")) == 1
+	passOk := subtle.ConstantTimeCompare([]byte(pass), []byte(expected)) == 1
+	return userOk && passOk
 }
 
 func maskLeft(s string) string {
@@ -173,7 +178,17 @@ func main() {
 	http.HandleFunc("/v1/payment", GetPayMentInfo)
 	listen_addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Listening on %s", listen_addr)
-	err := http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	// TLS key material is loaded at runtime (never committed); paths can be overridden
+	// with TLS_CERTIFICATE / TLS_KEY (e.g. a mounted secret).
+	certFile := os.Getenv("TLS_CERTIFICATE")
+	if certFile == "" {
+		certFile = "server.crt"
+	}
+	keyFile := os.Getenv("TLS_KEY")
+	if keyFile == "" {
+		keyFile = "server.key"
+	}
+	err := http.ListenAndServeTLS(listen_addr, certFile, keyFile, nil)
 	if err != nil {
 		log.Fatal("ListenAndServe: ", err)
 	}

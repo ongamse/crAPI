@@ -164,6 +164,12 @@ jobs:
         continue-on-error: true
         run:  docker compose -f deploy/docker/docker-compose.yml down --volumes --remove-orphans
 
+      - name: Generate throwaway credentials
+        run: |
+          for v in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD; do
+            echo "$v=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
+          done
+
       - name: Run crAPI using built images
         run: |
              cd deploy/docker
@@ -215,6 +221,12 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+
+      - name: Generate throwaway credentials
+        run: |
+          for v in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD; do
+            echo "$v=$(openssl rand -hex 16)" >> "${GITHUB_ENV}"
+          done
 
       - name: Start the database
         run: docker compose -f services/docker-database.yml up -d
