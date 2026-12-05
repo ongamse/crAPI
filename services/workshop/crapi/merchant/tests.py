@@ -27,6 +27,7 @@ import bcrypt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
+from utils.helper import get_forwardable_auth_header
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
 
 
@@ -162,6 +163,38 @@ class MerchantTestCase(TestCase):
                 self.assertEqual(res.status_code, 400, url)
                 self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
                 mock_get.assert_not_called()
+
+    def test_contact_mechanic_forwards_only_safe_auth_header(self):
+        """
+        only a clean Authorization header is forwarded to mechanic_api,
+        a value containing CR/LF is rejected before any request is made
+        :return: None
+        """
+        with patch("crapi.merchant.views.is_safe_outbound_url", return_value=True):
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                mock_get.return_value.status_code = 200
+                mock_get.return_value.json.return_value = {}
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    HTTP_X_INJECTED="value",
+                    content_type="application/json"
+                )
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(
+                    mock_get.call_args.kwargs["headers"],
+                    {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+                )
+
+        for bad in ["Bearer abc\r\nX-Injected: 1", "Bearer abc\nX: 1", "Bearer a\x00"]:
+            with self.assertRaises(ValueError):
+                get_forwardable_auth_header({"HTTP_AUTHORIZATION": bad})
+        self.assertEqual(get_forwardable_auth_header({}), {})
+        self.assertEqual(
+            get_forwardable_auth_header({"HTTP_AUTHORIZATION": "Bearer abc.def"}),
+            {"Authorization": "Bearer abc.def"},
+        )
 
     def test_contact_mechanic(self):
         """

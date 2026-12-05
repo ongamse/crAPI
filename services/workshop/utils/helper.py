@@ -1,4 +1,5 @@
 import ipaddress
+import re
 import socket
 from base64 import b64encode
 from urllib.parse import urlsplit
@@ -7,6 +8,24 @@ from urllib.parse import urlsplit
 def basic_auth(username, password=""):
     token = b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
     return f"Basic {token}"
+
+
+def get_forwardable_auth_header(request_meta):
+    """
+    Header injection (CWE-113) guard for the Authorization header that is
+    forwarded on outbound requests. Only the Authorization header is ever
+    forwarded; its value must be printable ASCII without CR/LF or any other
+    control character.
+    :param request_meta: the incoming request META dict
+    :returns dict with the Authorization header (empty if none was supplied)
+    :raises ValueError: if the supplied value is not a safe header value
+    """
+    value = request_meta.get("HTTP_AUTHORIZATION")
+    if value is None:
+        return {}
+    if not isinstance(value, str) or not re.fullmatch(r"[\x20-\x7e]*", value):
+        raise ValueError("Invalid Authorization header value")
+    return {"Authorization": value}
 
 
 def is_safe_outbound_url(url, allowed_hosts=()):
