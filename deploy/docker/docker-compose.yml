@@ -43,6 +43,7 @@ services:
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?API_GATEWAY_PASSWORD is required}
       - TLS_ENABLED=${TLS_ENABLED:-false}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:8888,https://localhost:8443,http://127.0.0.1:8888,https://127.0.0.1:8443,http://localhost:30080,https://localhost:30443}
       - TLS_KEYSTORE_TYPE=PKCS12
       - TLS_KEYSTORE=classpath:certs/server.p12
       - TLS_KEYSTORE_PASSWORD=passw0rd
@@ -133,6 +134,7 @@ services:
       - TLS_KEY=certs/server.key
       - FILES_LIMIT=1000
       - MECHANIC_API_ALLOWED_HOSTS=${MECHANIC_API_ALLOWED_HOSTS:-}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:8888,https://localhost:8443,http://127.0.0.1:8888,https://127.0.0.1:8443,http://localhost:30080,https://localhost:30443}
     depends_on:
       postgresdb:
         condition: service_healthy
