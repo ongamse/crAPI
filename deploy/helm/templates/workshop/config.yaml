@@ -8,7 +8,7 @@ metadata:
 data:
     LOG_LEVEL: {{ .Values.logLevel | upper }}
     IDENTITY_SERVICE: {{ .Values.identity.service.name }}:{{ .Values.identity.port }}
-    SECRET_KEY: {{ .Values.workshop.config.secretKey }}
+    SECRET_KEY: {{ required "workshop.config.secretKey must be set" .Values.workshop.config.secretKey | quote }}
     DB_HOST: {{ .Values.postgresdb.service.name }}
     DB_USER: {{ .Values.postgresdb.config.postgresUser }}
     DB_PASSWORD: {{ .Values.postgresdb.config.postgresPassword }}
@@ -20,6 +20,8 @@ data:
     MONGO_DB_PASSWORD: {{ .Values.mongodb.config.mongoPassword }}
     MONGO_DB_NAME: {{ .Values.mongodb.config.mongoDbName }}
     SERVER_PORT: {{ .Values.workshop.port | quote }}
+    API_GATEWAY_PASSWORD: {{ required "apiGatewayPassword must be set" .Values.apiGatewayPassword | quote }}
+    MECHANIC_DEFAULT_PASSWORD: {{ required "workshop.config.mechanicDefaultPassword must be set" .Values.workshop.config.mechanicDefaultPassword | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}

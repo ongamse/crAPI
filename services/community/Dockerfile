@@ -33,14 +33,15 @@ FROM alpine:3
 
 # go
 WORKDIR /app
-RUN apk update && apk add --no-cache curl
+RUN apk update && apk add --no-cache curl openssl
 COPY --from=builder /dist/main /app/main
 COPY certs /app/certs
 COPY health.sh /app/health.sh
+COPY entrypoint.sh /app/entrypoint.sh
 RUN ls -al /app
 
 ARG SERVER_PORT
 EXPOSE ${SERVER_PORT}
 # Expose profiling port
 EXPOSE 6060
-CMD /app/main
+CMD /app/entrypoint.sh

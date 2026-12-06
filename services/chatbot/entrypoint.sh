@@ -27,6 +27,13 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   if [ "$TLS_KEY" = "" ]; then
     TLS_KEY=$DIR/certs/server.key
   fi
+  if [ ! -s "$TLS_KEY" ]; then
+    # No private key is committed to the repo: mount one at $TLS_KEY (with its
+    # certificate at $TLS_CERTIFICATE) or let the container generate a throwaway one.
+    echo "TLS key not found at $TLS_KEY, generating a self-signed certificate"
+    mkdir -p "$(dirname "$TLS_KEY")" "$(dirname "$TLS_CERTIFICATE")"
+    (umask 077 && openssl req -x509 -newkey rsa:2048 -keyout "$TLS_KEY" -out "$TLS_CERTIFICATE" -sha256 -days 365 -nodes -subj "/CN=localhost") || exit 1
+  fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
   uvicorn chatbot.app:app --timeout-keep-alive 600 --host 0.0.0.0 --port ${SERVER_PORT} --ssl-certfile $TLS_CERTIFICATE --ssl-keyfile $TLS_KEY --log-level=debug

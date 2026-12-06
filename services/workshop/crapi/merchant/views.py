@@ -16,6 +16,8 @@
 contains all the views related to Merchant
 """
 import logging
+import re
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +37,43 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+# "Bearer " followed by visible ASCII only (no CR/LF, spaces or other control chars)
+AUTHORIZATION_HEADER_PATTERN = re.compile(r"Bearer [\x21-\x7e]+")
+
+
+def get_safe_authorization_header(value):
+    """
+    validates the Authorization header value before it is forwarded
+    in an outgoing request
+    :param value: raw Authorization header value from the incoming request
+    :returns the value if it is a well formed bearer header, None otherwise
+    """
+    if not isinstance(value, str):
+        return None
+    if AUTHORIZATION_HEADER_PATTERN.fullmatch(value) is None:
+        return None
+    return value
+
+
+def is_allowed_mechanic_api(url):
+    """
+    checks that the mechanic_api url uses http(s), carries no credentials
+    and points to one of the allowlisted hosts
+    :param url: url supplied by the user
+    :returns True if the destination is allowed, False otherwise
+    """
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        parsed.port  # pylint: disable=pointless-statement
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    return hostname.lower() in settings.MECHANIC_API_ALLOWED_HOSTS
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +118,44 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = serializer.validated_data["mechanic_api"]
+        if not is_allowed_mechanic_api(request_url):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        authorization = get_safe_authorization_header(
+            request.META.get("HTTP_AUTHORIZATION")
+        )
+        if authorization is None:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers={"Authorization": authorization},
+                    verify=settings.OUTGOING_TLS_VERIFY,
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

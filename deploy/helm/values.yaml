@@ -2,7 +2,11 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
+# Secrets are not stored in this file. Supply them at install time, e.g.
+#   helm install crapi . --set jwtSecret=... --set apiGatewayPassword=... \
+#     --set mongodb.config.mongoPassword=... --set postgresdb.config.postgresPassword=... \
+#     --set workshop.config.secretKey=... --set workshop.config.mechanicDefaultPassword=...
+jwtSecret: ""
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
@@ -74,6 +78,7 @@ identity:
     smtpStartTLS: true
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
+    # Password of the bundled self-signed demo keystore (certs/server.p12); not a live secret.
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity
@@ -125,7 +130,8 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
+    secretKey: ""
+    mechanicDefaultPassword: ""
     filesLimit: 1000
   deploymentLabels:
     app: crapi-workshop
@@ -155,6 +161,7 @@ chatbot:
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
+    # Public demo credential of the seeded crAPI admin account (not a live secret).
     apiPassword: Admin!123
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
@@ -233,9 +240,8 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    mongoPassword: ""
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +284,7 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
+    postgresPassword: ""
     postgresDbName: crapi
   storage:
     # type: "manual"

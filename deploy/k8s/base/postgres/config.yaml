@@ -6,6 +6,6 @@ metadata:
     app: postgresdb
 data:
   POSTGRES_USER: admin
-  POSTGRES_PASSWORD: crapisecretpassword
+  # POSTGRES_PASSWORD is supplied by the crapi-secrets Secret (see ../deploy.sh)
   POSTGRES_DB: crapi
  
