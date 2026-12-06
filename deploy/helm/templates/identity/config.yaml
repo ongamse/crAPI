@@ -9,7 +9,8 @@ metadata:
     {{- end }}
 data:
   LOG_LEVEL: {{ .Values.logLevel | upper }}
-  JWT_SECRET: {{ .Values.jwtSecret }} #Used for creating a JWT. Can be anything
+  JWT_SECRET: {{ required "jwtSecret must be set" .Values.jwtSecret | quote }}
+  API_GATEWAY_PASSWORD: {{ required "apiGatewayPassword must be set" .Values.apiGatewayPassword | quote }}
   APP_NAME: {{ .Values.identity.config.appName }}
   ENABLE_SHELL_INJECTION: {{ .Values.enableShellInjection | quote }}
   ENABLE_LOG4J: {{ .Values.enableLog4j | quote }}

@@ -22,6 +22,7 @@ spec:
       volumes:
         - name: jwt-key-secret
           secret:
+            # Name of the Kubernetes Secret object holding the JWT keys, not a credential value.
             secretName: jwt-key-secret
       containers:
         - name: crapi-identity
@@ -36,6 +37,22 @@ spec:
           envFrom:
               - configMapRef:
                   name: crapi-identity-configmap
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-secrets
+                  key: JWT_SECRET
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-secrets
+                  key: DB_PASSWORD
+            - name: API_GATEWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-secrets
+                  key: API_GATEWAY_PASSWORD
           resources:
             limits:
               cpu: "500m"
