@@ -21,6 +21,13 @@ else
     export HTTP_PROTOCOL=http
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.conf.template
 fi
+# No private key is committed to the repo: mount one at /app/certs/server.key (with
+# its certificate at /app/certs/server.crt) or let the container generate a throwaway one.
+if [ ! -s /app/certs/server.key ]; then
+    echo "TLS key not found at /app/certs/server.key, generating a self-signed certificate"
+    mkdir -p /app/certs
+    (umask 077 && openssl req -x509 -newkey rsa:2048 -keyout /app/certs/server.key -out /app/certs/server.crt -sha256 -days 365 -nodes -subj "/CN=localhost") || exit 1
+fi
 ls -al /app/certs
 env
 envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
