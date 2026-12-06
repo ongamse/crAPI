@@ -20,6 +20,7 @@ from utils.mock_methods import (
     get_sample_user_data,
 )
 from crapi.mechanic.models import ServiceRequest, Mechanic
+from crapi.merchant.views import get_safe_authorization_header
 
 patch("utils.jwt.jwt_auth_required", mock_jwt_auth_required).start()
 
@@ -161,6 +162,44 @@ class MerchantTestCase(TestCase):
                 )
             self.assertEqual(res.status_code, 400, url)
             mock_get.assert_not_called()
+
+    def test_unsafe_authorization_header_not_forwarded(self):
+        """
+        sends an Authorization header with control characters / bad format
+        should get a bad request and no outbound request
+        :return: None
+        """
+        for value in (
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\ndef",
+            "Bearer abc def",
+            "Bearer ",
+        ):
+            self.assertIsNone(get_safe_authorization_header(value), repr(value))
+        self.assertEqual(
+            get_safe_authorization_header("Bearer a.b-c_d"), "Bearer a.b-c_d"
+        )
+        self.assertIsNone(get_safe_authorization_header(None))
+
+    def test_contact_mechanic_forwards_validated_authorization(self):
+        """
+        valid bearer header is forwarded unchanged to the mechanic api
+        :return: None
+        """
+        with patch(
+            "crapi.merchant.views.requests.get",
+            return_value=self._mock_mechanic_response(),
+        ) as mock_get:
+            self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(
+            mock_get.call_args[1]["headers"]["Authorization"],
+            self.user_auth_headers["HTTP_AUTHORIZATION"],
+        )
 
     def _mock_mechanic_response(self):
         mock_response = MagicMock()
