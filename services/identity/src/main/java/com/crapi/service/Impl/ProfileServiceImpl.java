@@ -18,6 +18,7 @@ import com.crapi.constant.UserMessage;
 import com.crapi.entity.ProfileVideo;
 import com.crapi.entity.User;
 import com.crapi.entity.UserDetails;
+import com.crapi.enums.ERole;
 import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.exception.IOExceptionHandler;
 import com.crapi.model.CRAPIResponse;
@@ -139,12 +140,14 @@ public class ProfileServiceImpl implements ProfileService {
    */
   @Transactional
   @Override
-  public ProfileVideo updateProfileVideo(VideoForm videoForm, HttpServletRequest request) {
+  public ProfileVideo updateProfileVideo(
+      Long videoId, VideoForm videoForm, HttpServletRequest request) {
     User user;
     ProfileVideo profileVideo;
     user = userService.getUserFromToken(request);
     profileVideo = profileVideoRepository.findByUser_id(user.getId());
-    if (profileVideo != null) {
+    // the referenced video must belong to the authenticated user
+    if (profileVideo != null && videoId != null && profileVideo.getId() == videoId) {
       profileVideo.setVideo_name(videoForm.getVideoName());
       profileVideo.setConversion_params(
           (videoForm.getConversion_params() != null
@@ -157,6 +160,22 @@ public class ProfileServiceImpl implements ProfileService {
   }
 
   /**
+   * @param videoId requested profile video id
+   * @param user authenticated user
+   * @return the profile video only when it exists and belongs to the given user
+   */
+  private Optional<ProfileVideo> findOwnedProfileVideo(Long videoId, User user) {
+    if (videoId == null || user == null) {
+      return Optional.empty();
+    }
+    ProfileVideo ownedVideo = profileVideoRepository.findByUser_id(user.getId());
+    if (ownedVideo != null && ownedVideo.getId() == videoId) {
+      return Optional.of(ownedVideo);
+    }
+    return Optional.empty();
+  }
+
+  /**
    * @param videoId
    * @param request
    * @return boolean for delete object it perform by admin
@@ -165,8 +184,8 @@ public class ProfileServiceImpl implements ProfileService {
   @Override
   public CRAPIResponse deleteProfileVideo(Long videoId, HttpServletRequest request) {
     Optional<ProfileVideo> optionalProfileVideo;
-    ProfileVideo profileVideo;
-    optionalProfileVideo = profileVideoRepository.findById(videoId);
+    User user = userService.getUserFromToken(request);
+    optionalProfileVideo = findOwnedProfileVideo(videoId, user);
     if (optionalProfileVideo.isPresent()) {
       return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
     }
@@ -183,8 +202,13 @@ public class ProfileServiceImpl implements ProfileService {
   public CRAPIResponse deleteAdminProfileVideo(Long videoId, HttpServletRequest request) {
     Optional<ProfileVideo> optionalProfileVideo;
     ProfileVideo profileVideo;
-    optionalProfileVideo = profileVideoRepository.findById(videoId);
     User user = userService.getUserFromToken(request);
+    // only an admin may reference any video; everyone else only their own video
+    if (user.getRole() == ERole.ROLE_ADMIN) {
+      optionalProfileVideo = profileVideoRepository.findById(videoId);
+    } else {
+      optionalProfileVideo = findOwnedProfileVideo(videoId, user);
+    }
     if (optionalProfileVideo.isPresent()) {
       profileVideo = optionalProfileVideo.get();
       profileVideo.setUser(null);
@@ -219,7 +243,8 @@ public class ProfileServiceImpl implements ProfileService {
     try {
       if (xForwardedHost == null) {
         if (videoId != null && videoId > 0) {
-          Optional<ProfileVideo> optionalProfileVideo = profileVideoRepository.findById(videoId);
+          User user = userService.getUserFromToken(request);
+          Optional<ProfileVideo> optionalProfileVideo = findOwnedProfileVideo(videoId, user);
           if (optionalProfileVideo.isPresent() && !enable_shell_injection) {
             profileVideo = optionalProfileVideo.get();
             if (ProfileValidator.checkContains(profileVideo.getConversion_params())) {
