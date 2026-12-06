@@ -42,8 +42,11 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
-      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      // Reject header-injection attempts (CR/LF/control chars) before touching the message.
+      String safeSubject = sanitizeHeaderValue(subject, "subject");
+      String safeBody = sanitizeBody(body);
+      InternetAddress[] emails = parseRecipients(sendMail);
+      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, emails.length);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -62,24 +65,70 @@ public class SMTPMailServer {
       }
       if (!useMailHog) {
         session = mailConfiguration.sendmail();
-        log.info("Using Mail Configuration for sending email: " + sendMail);
+        log.info("Using Mail Configuration for sending email");
       }
 
       Message msg = new MimeMessage(session);
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
-      msg.setContent(body, "text/html");
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
+      msg.setContent(safeBody, "text/html");
       msg.setSentDate(new Date());
 
       MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
+      messageBodyPart.setContent(safeBody, "text/html");
 
       Transport.send(msg);
+    } catch (IllegalArgumentException | AddressException e) {
+      log.warn("Rejected email due to invalid input: {}", e.getMessage());
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /** Parse recipients strictly and make sure each is a valid address without CR/LF/controls. */
+  static InternetAddress[] parseRecipients(String recipients) throws AddressException {
+    if (recipients == null || recipients.trim().isEmpty()) {
+      throw new AddressException("Recipient is empty");
+    }
+    sanitizeHeaderValue(recipients, "recipient");
+    InternetAddress[] parsed = InternetAddress.parse(recipients, true);
+    if (parsed.length == 0) {
+      throw new AddressException("No valid recipient", recipients);
+    }
+    for (InternetAddress address : parsed) {
+      address.validate();
+    }
+    return parsed;
+  }
+
+  /** Reject values containing CR, LF or any other control character (header injection). */
+  static String sanitizeHeaderValue(String value, String name) {
+    if (value == null) {
+      return null;
+    }
+    for (int i = 0; i < value.length(); i++) {
+      if (Character.isISOControl(value.charAt(i))) {
+        throw new IllegalArgumentException("Control characters are not allowed in " + name);
+      }
+    }
+    return value;
+  }
+
+  /** Remove control characters from the body, keeping ordinary whitespace (tab, CR, LF). */
+  static String sanitizeBody(String body) {
+    if (body == null) {
+      return null;
+    }
+    StringBuilder sb = new StringBuilder(body.length());
+    for (int i = 0; i < body.length(); i++) {
+      char c = body.charAt(i);
+      if (!Character.isISOControl(c) || c == '\t' || c == '\r' || c == '\n') {
+        sb.append(c);
+      }
+    }
+    return sb.toString();
   }
 }
