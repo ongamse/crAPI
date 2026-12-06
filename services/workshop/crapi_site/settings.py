@@ -61,7 +61,20 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Hostnames this service may be served under (Host header allowlist, protects
+# against DNS rebinding / Host header attacks). Comma separated; override with
+# the ALLOWED_HOSTS environment variable for custom hostnames. The defaults
+# cover local access, the container health check (0.0.0.0), and the
+# crapi-workshop / crapi-web service names used by the compose, k8s and helm
+# deployments.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop,crapi-web",
+    ).split(",")
+    if host.strip()
+]
 
 # Hostnames the contact mechanic feature is allowed to call back into.
 # Comma separated; override for deployments served under a custom hostname.
