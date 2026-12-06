@@ -3,7 +3,13 @@ cd "$(dirname $0)"
 kubectl create namespace crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
-kubectl create -n secret generic jwt-key-secret --from-file=../keys
+# Optional custom signing key: place a jwks.json in ../keys. Without it the identity service
+# generates an ephemeral signing key at startup.
+if [ -f ../keys/jwks.json ]; then
+  kubectl create -n secret generic jwt-key-secret --from-file=../keys
+else
+  kubectl create -n secret generic jwt-key-secret
+fi
 # Credentials are not stored in the manifests. Export these before running:
 #   DB_PASSWORD MONGO_DB_PASSWORD JWT_SECRET SECRET_KEY API_GATEWAY_PASSWORD
 #   MECHANIC_DEFAULT_PASSWORD
