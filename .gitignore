@@ -10,3 +10,6 @@ services/*/certs/server.key
 services/identity/src/main/resources/certs/server.key
 services/gateway-service/server.key
 docker-compose.local.yml
+# JWKS signing keys contain private RSA components; supply locally, never commit
+deploy/*/keys/jwks.json
+services/identity/jwks.json
