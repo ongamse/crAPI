@@ -28,6 +28,7 @@ from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
+from crapi.merchant.views import is_safe_header_value
 
 
 class MerchantTestCase(TestCase):
@@ -190,6 +191,38 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400, url)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
             mock_get.assert_not_called()
+
+    def test_is_safe_header_value(self):
+        """
+        header values with CR/LF or other control characters are rejected
+        :return: None
+        """
+        self.assertTrue(is_safe_header_value(None))
+        self.assertTrue(is_safe_header_value("Bearer abc.def-ghi"))
+        for value in ["Bearer a\r\nX-Injected: 1", "Bearer a\nb", "a\x00b", "a\x7fb"]:
+            self.assertFalse(is_safe_header_value(value), repr(value))
+
+    def test_contact_mechanic_rejects_unsafe_authorization_header(self):
+        """
+        an Authorization header containing CR/LF must not be forwarded
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
+        )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            with patch(
+                "crapi.merchant.views.is_safe_header_value", return_value=False
+            ):
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["message"], messages.INVALID_HEADER_VALUE)
+        mock_get.assert_not_called()
 
     def test_repeat_missing_request(self):
         """
