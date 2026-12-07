@@ -63,6 +63,21 @@ if LOG_LEVEL == "DEBUG":
 
 ALLOWED_HOSTS = ["*"]
 
+# Hostnames the contact mechanic feature may call back to (SSRF allowlist).
+# Extend with a comma separated list, e.g. the public hostname of the deployment.
+MECHANIC_API_ALLOWED_HOSTS = {
+    "localhost",
+    "127.0.0.1",
+    "crapi-workshop",
+    "crapi-web",
+    "crapi-identity",
+}
+MECHANIC_API_ALLOWED_HOSTS.update(
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+)
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
