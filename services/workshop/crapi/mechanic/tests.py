@@ -314,3 +314,24 @@ class MechanicServiceWorkFlowTestCase(TestCase):
         self.assertEqual(comments.status_code, 200)
         print(comments.json())
         self.assertEqual(len(comments.json()), comments_len + 1)
+
+
+class ResolveReportPathTestCase(TestCase):
+    def test_plain_filename_resolves_inside_reports_dir(self):
+        from crapi.mechanic.views import resolve_report_path
+
+        path = resolve_report_path("report_1")
+        self.assertIsNotNone(path)
+        self.assertTrue(path.endswith("reports/report_1"))
+
+    def test_traversal_rejected(self):
+        from crapi.mechanic.views import resolve_report_path
+
+        for name in ["..", ".", "../etc/passwd", "a/b", "a\\b", "x\x00y", ""]:
+            self.assertIsNone(resolve_report_path(name), name)
+
+    def test_download_report_rejects_encoded_traversal(self):
+        res = Client().get(
+            "/workshop/api/mechanic/download_report?filename=..%2F..%2Fetc%2Fpasswd"
+        )
+        self.assertEqual(res.status_code, 400)
