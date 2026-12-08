@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -36,6 +37,10 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+# Only JWT-safe characters are forwarded; anything else (CR/LF, spaces, ...)
+# is rejected so request data cannot inject into outbound HTTP headers.
+BEARER_TOKEN_PATTERN = re.compile(r"Bearer ([A-Za-z0-9\-_.~+/@]+=*)")
 
 
 class ContactMechanicView(APIView):
@@ -90,6 +95,22 @@ class ContactMechanicView(APIView):
             log_error(request.path, request.data, status.HTTP_400_BAD_REQUEST, e)
             return Response({"message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+        token_match = BEARER_TOKEN_PATTERN.fullmatch(
+            request.META.get("HTTP_AUTHORIZATION") or ""
+        )
+        if not token_match:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_TOKEN,
+            )
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        outbound_headers = {"Authorization": f"Bearer {token_match.group(1)}"}
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -97,7 +118,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers=outbound_headers,
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
