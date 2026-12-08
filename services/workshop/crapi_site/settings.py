@@ -245,6 +245,16 @@ IDENTITY_LOGIN = "http://{}/identity/api/auth/login".format(
 IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
+# Hosts ('host' or 'host:port', comma separated) the contact_mechanic feature
+# may call back to. Set MECHANIC_API_ALLOWED_HOSTS for non-local deployments.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS", "localhost,127.0.0.1,crapi-web,crapi-workshop"
+    ).split(",")
+    if host.strip()
+]
+MECHANIC_API_PATH_SUFFIX = "/api/mechanic/receive_report"
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(

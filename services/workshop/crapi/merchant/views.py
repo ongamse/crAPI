@@ -27,6 +27,7 @@ from crapi.mechanic.serializers import (
 )
 from utils.jwt import jwt_auth_required
 from utils import messages
+from utils.helper import validate_outbound_url
 from rest_framework.pagination import LimitOffsetPagination
 from utils.logging import log_error
 from crapi_site import settings
@@ -79,9 +80,18 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        try:
+            request_url = validate_outbound_url(
+                request_data["mechanic_api"],
+                settings.MECHANIC_API_ALLOWED_HOSTS,
+                required_path_suffix=settings.MECHANIC_API_PATH_SUFFIX,
+            )
+        except ValueError as e:
+            log_error(request.path, request.data, status.HTTP_400_BAD_REQUEST, e)
+            return Response({"message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
