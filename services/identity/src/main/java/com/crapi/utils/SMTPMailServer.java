@@ -43,7 +43,7 @@ public class SMTPMailServer {
     boolean useMailHog = false;
     try {
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = parseRecipients(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,8 +69,8 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(sanitizeHeaderValue(subject));
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
@@ -81,5 +81,31 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Strictly parse and validate recipient addresses. Rejects CR/LF (header injection) and anything
+   * that is not a syntactically valid RFC 822 address.
+   */
+  static InternetAddress[] parseRecipients(String recipients) throws AddressException {
+    if (recipients == null || recipients.isBlank()) {
+      throw new AddressException("Recipient address is empty");
+    }
+    if (recipients.indexOf('\r') >= 0 || recipients.indexOf('\n') >= 0) {
+      throw new AddressException("Recipient address contains line break characters");
+    }
+    InternetAddress[] addresses = InternetAddress.parse(recipients, true);
+    for (InternetAddress address : addresses) {
+      address.validate();
+    }
+    return addresses;
+  }
+
+  /** Remove CR/LF so that a value cannot terminate a header line and inject new headers. */
+  static String sanitizeHeaderValue(String value) {
+    if (value == null) {
+      return "";
+    }
+    return value.replaceAll("[\\r\\n]+", " ").trim();
   }
 }
