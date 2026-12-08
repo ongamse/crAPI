@@ -19,6 +19,9 @@ credentials:
   mongoDbPassword: ""
   apiGatewayPassword: ""
 tlsEnabled: false
+# Name of an existing Secret holding the TLS private key under the key "server.key".
+# Required when tlsEnabled is true; the key is never stored in this chart.
+tlsKeySecret: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO

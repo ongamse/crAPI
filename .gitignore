@@ -5,4 +5,8 @@ deploy/vagrant/.vagrant
 *.local
 services/chatbot/db
 services/certs/
+# TLS private keys are generated locally (services/gencert.sh) or mounted at runtime; never commit them
+services/*/certs/*.key
+services/gateway-service/*.key
+services/identity/src/main/resources/certs/*.key
 docker-compose.local.yml

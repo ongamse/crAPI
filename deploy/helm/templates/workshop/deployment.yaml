@@ -60,6 +60,10 @@ spec:
                 secretKeyRef:
                   name: {{ include "crapi.credentialsSecretName" . }}
                   key: API_GATEWAY_PASSWORD
+            {{- if .Values.tlsEnabled }}
+            - name: TLS_KEY
+              value: /app/tls/server.key
+            {{- end }}
           {{- if .Values.workshop.resources }}
           resources:
             {{- toYaml .Values.workshop.resources | nindent 12 }}
@@ -69,3 +73,15 @@ spec:
               port: {{ .Values.workshop.port }}
             initialDelaySeconds: 15
             periodSeconds: 10
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls-key
+              mountPath: /app/tls
+              readOnly: true
+          {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ required "tlsKeySecret is required when tlsEnabled is true (Secret with key server.key)" .Values.tlsKeySecret }}
+      {{- end }}

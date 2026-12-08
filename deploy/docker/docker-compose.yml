@@ -88,7 +88,9 @@ services:
       - MONGO_DB_NAME=crapi
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
-      - TLS_KEY=certs/server.key
+      - TLS_KEY=/run/secrets/tls_server_key
+    secrets:
+      - tls_server_key
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -131,8 +133,10 @@ services:
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
-      - TLS_KEY=certs/server.key
+      - TLS_KEY=/run/secrets/tls_server_key
       - FILES_LIMIT=1000
+    secrets:
+      - tls_server_key
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -158,6 +162,7 @@ services:
     image: crapi/crapi-chatbot:${VERSION:-latest}
     environment:
       - TLS_ENABLED=${TLS_ENABLED:-false}
+      - TLS_KEY=/run/secrets/tls_server_key
       - SERVER_PORT=${CHATBOT_SERVER_PORT:-5002}
       - WEB_SERVICE=crapi-web
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
@@ -178,6 +183,8 @@ services:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       # - CHATBOT_OPENAI_API_KEY=
+    secrets:
+      - tls_server_key
     depends_on:
       mongodb:
         condition: service_healthy
@@ -203,6 +210,8 @@ services:
       - CHATBOT_SERVICE=crapi-chatbot:${CHATBOT_SERVER_PORT:-5002}
       - MAILHOG_WEB_SERVICE=mailhog:8025
       - TLS_ENABLED=${TLS_ENABLED:-false}
+    volumes:
+      - ${TLS_KEY_FILE:-/dev/null}:/app/certs/server.key:ro
     depends_on:
       crapi-community:
         condition: service_healthy
@@ -321,6 +330,13 @@ services:
         limits:
           cpus: '0.1'
           memory: 50M
+
+secrets:
+  tls_server_key:
+    # TLS private key is never committed. Generate it with services/gencert.sh
+    # and export TLS_KEY_FILE pointing at the resulting server.key. Required when
+    # TLS_ENABLED=true (services fail closed on an empty key); unused otherwise.
+    file: ${TLS_KEY_FILE:-/dev/null}
 
 volumes:
   mongodb-data:

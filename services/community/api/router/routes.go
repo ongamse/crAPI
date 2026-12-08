@@ -81,6 +81,9 @@ func (server *Server) Run(addr string) {
 		if !is_key || key == "" {
 			key = "certs/server.key"
 		}
+		if info, err := os.Stat(key); err != nil || info.Size() == 0 {
+			log.Fatalf("TLS is enabled but the private key %q is missing or empty; mount it and set TLS_KEY", key)
+		}
 		log.Println(srv.ListenAndServeTLS(certificate, key))
 	} else {
 		log.Println(srv.ListenAndServe())
