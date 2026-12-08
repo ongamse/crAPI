@@ -23,6 +23,9 @@ tlsEnabled: false
 # Required when tlsEnabled is true; the key is never stored in this chart.
 tlsKeySecret: ""
 jwtExpiration: 604800000
+# Comma separated list of origins allowed to call identity/workshop APIs cross-origin
+# (e.g. "https://crapi.example.com"). Empty = same-origin only; wildcards are rejected.
+corsAllowedOrigins: ""
 openAIApiKey: ""
 logLevel: INFO
 
