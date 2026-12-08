@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -150,11 +152,17 @@ func GetPayMentInfo(w http.ResponseWriter, r *http.Request) {
 	w.Write(response_body)
 }
 
+// checkCreds validates the vendor basic-auth credentials. The password is
+// supplied through the API_GATEWAY_PASSWORD environment variable; when it is
+// not set every request is rejected (fail closed).
 func checkCreds(user string, pass string) bool {
-	if user == "vendorcrapi" && pass == "Pa$$4Vendor_1" {
-		return true
+	expected := os.Getenv("API_GATEWAY_PASSWORD")
+	if expected == "" {
+		return false
 	}
-	return false
+	userOK := subtle.ConstantTimeCompare([]byte(user), []byte("vendorcrapi"))
+	passOK := subtle.ConstantTimeCompare([]byte(pass), []byte(expected))
+	return userOK&passOK == 1
 }
 
 func maskLeft(s string) string {
