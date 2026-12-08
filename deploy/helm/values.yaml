@@ -68,8 +68,12 @@ identity:
     name: crapi-identity
     labels:
       app: crapi-identity
+  # The JWKS signing key is never stored in this chart. Point existingSecret at a
+  # Secret you manage with the key "jwks.json" (the RSA private JWK set), or place
+  # your own, uncommitted, keys/jwks.json in the chart directory.
   jwtKeySecret:
     name: jwt-key-secret
+    existingSecret: ""
     file: keys/jwks.json
     labels:
       app: crapi-identity

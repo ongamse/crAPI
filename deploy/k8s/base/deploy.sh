@@ -3,6 +3,8 @@ cd "$(dirname $0)"
 kubectl create namespace crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
+# The JWKS signing key is never committed: place your own jwks.json in ../keys first.
+[ -f ../keys/jwks.json ] || { echo "Missing ../keys/jwks.json (supply your own JWKS signing key)" >&2; exit 1; }
 kubectl create -n secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ./rbac
 # Credentials are never committed. Provide them from your environment / secrets manager:

@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: The JWKS signing key (an RSA private JWK set) is not shipped with the repository and identity refuses to start without it. Supply your own *jwks.json* by adding it to the *keys* folder in each deployment folder such as `/deploy/docker/keys` (git-ignored), by setting the `JWKS` environment variable (base64 of the file), or for Helm by setting `identity.jwtKeySecret.existingSecret` to a Secret with the key `jwks.json`.
 
 ## Docker and docker compose
 

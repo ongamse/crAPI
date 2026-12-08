@@ -16,6 +16,8 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
+# The JWKS signing key is never committed: place your own jwks.json in ../keys first.
+[ -f ../keys/jwks.json ] || { echo "Missing ../keys/jwks.json (supply your own JWKS signing key)" >&2; exit 1; }
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb

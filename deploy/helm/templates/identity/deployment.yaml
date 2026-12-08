@@ -36,13 +36,13 @@ spec:
       volumes:
         - name: jwt-key-secret
           secret:
-            secretName: {{ .Values.identity.jwtKeySecret.name }}
+            secretName: {{ default .Values.identity.jwtKeySecret.name .Values.identity.jwtKeySecret.existingSecret }}
       containers:
         - name: {{ .Values.identity.name }}
           image: {{ .Values.identity.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           volumeMounts:
-            - mountPath: "/.keys"
+            - mountPath: "/app/keys"
               name: jwt-key-secret
               readOnly: true
           ports:
