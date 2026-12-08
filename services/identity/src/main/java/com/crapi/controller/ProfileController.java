@@ -97,6 +97,8 @@ public class ProfileController {
       @PathVariable("video_id") Long videoId,
       @RequestBody VideoForm videoForm,
       HttpServletRequest request) {
+    // bind the form to the video referenced in the path so the service can verify ownership
+    videoForm.setId(videoId);
     ProfileVideo profileVideo = profileService.updateProfileVideo(videoForm, request);
     if (profileVideo != null) return ResponseEntity.status(HttpStatus.OK).body(profileVideo);
     else

@@ -142,17 +142,22 @@ public class VehicleServiceImpl implements VehicleService {
    */
   @Transactional
   @Override
-  public VehicleLocationResponse getVehicleLocation(UUID carId) {
+  public VehicleLocationResponse getVehicleLocation(UUID carId, HttpServletRequest request) {
     VehicleDetails vehicleDetails = null;
     VehicleLocationResponse vehicleLocationForm = null;
     UserDetails userDetails = null;
     Random random = new Random();
+    User requestUser = userService.getUserFromToken(request);
     try {
       vehicleDetails = vehicleDetailsRepository.findByUuid(carId);
       if (vehicleDetails != null) {
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));
-        if (vehicleDetails.getOwner() != null) {
+        // only the owner of the vehicle may read its location; otherwise fail closed (404)
+        if (vehicleDetails.getOwner() != null
+            && requestUser != null
+            && requestUser.getId() != null
+            && requestUser.getId().equals(vehicleDetails.getOwner().getId())) {
           userDetails = userDetailsRepository.findByUser_id(vehicleDetails.getOwner().getId());
           vehicleLocationForm =
               new VehicleLocationResponse(
