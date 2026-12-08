@@ -257,6 +257,10 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if host.strip()
 ]
 MECHANIC_API_PATH_SUFFIX = "/api/mechanic/receive_report"
+# TLS verification for outbound HTTPS requests. Certificates are always
+# verified; set OUTBOUND_TLS_CA_BUNDLE to the path of a CA bundle file (or
+# directory) when services use certificates signed by a private CA.
+OUTBOUND_TLS_VERIFY = os.environ.get("OUTBOUND_TLS_CA_BUNDLE") or True
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(

@@ -119,7 +119,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     params=request_data,
                     headers=outbound_headers,
-                    verify=False,
+                    verify=settings.OUTBOUND_TLS_VERIFY,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")
