@@ -5,4 +5,13 @@ deploy/vagrant/.vagrant
 *.local
 services/chatbot/db
 services/certs/
+# TLS private keys are generated locally (services/gencert.sh) or mounted at runtime; never commit them
+services/*/certs/*.key
+services/gateway-service/*.key
+services/identity/src/main/resources/certs/*.key
 docker-compose.local.yml
+# JWKS signing keys (RSA private JWK) are supplied at deploy time; never commit them
+deploy/docker/keys/jwks.json
+deploy/helm/keys/jwks.json
+deploy/k8s/keys/jwks.json
+services/identity/jwks.json

@@ -13,6 +13,7 @@
 """
 contains all the test cases related to mechanic
 """
+import os
 from django.utils import timezone
 from unittest.mock import patch
 from utils.mock_methods import (
@@ -314,3 +315,28 @@ class MechanicServiceWorkFlowTestCase(TestCase):
         self.assertEqual(comments.status_code, 200)
         print(comments.json())
         self.assertEqual(len(comments.json()), comments_len + 1)
+
+
+class ResolveReportPathTestCase(TestCase):
+    """
+    tests that report file names cannot escape the reports directory
+    """
+
+    def test_plain_filename_is_resolved_inside_reports_dir(self):
+        from crapi.mechanic.views import resolve_report_path
+
+        path = resolve_report_path("report_1")
+        self.assertIsNotNone(path)
+        self.assertEqual(os.path.basename(path), "report_1")
+        self.assertEqual(os.path.basename(os.path.dirname(path)), "reports")
+
+    def test_traversal_filenames_are_rejected(self):
+        from crapi.mechanic.views import resolve_report_path
+
+        for name in ["..", ".", "", "../etc/passwd", "a/b", "/etc/passwd",
+                     "..\\secret", "a\x00b"]:
+            self.assertIsNone(resolve_report_path(name), name)
+
+    def test_download_report_rejects_encoded_traversal(self):
+        res = Client().get("/workshop/api/mechanic/download_report?filename=..%2F..%2Fetc%2Fpasswd")
+        self.assertEqual(res.status_code, 400)

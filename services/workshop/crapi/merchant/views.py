@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -27,6 +28,7 @@ from crapi.mechanic.serializers import (
 )
 from utils.jwt import jwt_auth_required
 from utils import messages
+from utils.helper import validate_outbound_url
 from rest_framework.pagination import LimitOffsetPagination
 from utils.logging import log_error
 from crapi_site import settings
@@ -35,6 +37,10 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+# Only JWT-safe characters are forwarded; anything else (CR/LF, spaces, ...)
+# is rejected so request data cannot inject into outbound HTTP headers.
+BEARER_TOKEN_PATTERN = re.compile(r"Bearer ([A-Za-z0-9\-_.~+/@]+=*)")
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +85,41 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        try:
+            request_url = validate_outbound_url(
+                request_data["mechanic_api"],
+                settings.MECHANIC_API_ALLOWED_HOSTS,
+                required_path_suffix=settings.MECHANIC_API_PATH_SUFFIX,
+            )
+        except ValueError as e:
+            log_error(request.path, request.data, status.HTTP_400_BAD_REQUEST, e)
+            return Response({"message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        token_match = BEARER_TOKEN_PATTERN.fullmatch(
+            request.META.get("HTTP_AUTHORIZATION") or ""
+        )
+        if not token_match:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_TOKEN,
+            )
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        outbound_headers = {"Authorization": f"Bearer {token_match.group(1)}"}
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers=outbound_headers,
+                    verify=settings.OUTBOUND_TLS_VERIFY,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

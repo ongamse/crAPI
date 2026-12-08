@@ -17,6 +17,10 @@
 if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
     export HTTP_PROTOCOL=https
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.ssl.conf.template
+    if [ ! -s /app/certs/server.key ]; then
+        echo "TLS is enabled but the private key /app/certs/server.key is missing or empty. Mount it (see services/gencert.sh). Exiting."
+        exit 1
+    fi
 else
     export HTTP_PROTOCOL=http
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.conf.template

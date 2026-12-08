@@ -61,11 +61,24 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (comma separated host names, no port). Defaults cover
+# local access, the in-container health check (0.0.0.0), and the compose/k8s
+# service names the web proxy uses to reach this service. Set ALLOWED_HOSTS
+# for deployments reached under any other name. Wildcard entries are ignored.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop,crapi-web",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+# Vendor API credential is supplied via the environment / secrets manager.
+# The previously committed value remains in git history and must be rotated.
+API_GATEWAY_PASSWORD = os.environ.get("API_GATEWAY_PASSWORD", "")
 
 # Application definition
 
@@ -99,7 +112,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# CORS: only explicitly configured origins (comma separated, with scheme, e.g.
+# "https://crapi.example.com") may call the API cross-origin. Empty by default:
+# the bundled web UI reaches this service same-origin through its reverse proxy.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and "*" not in origin
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
@@ -245,6 +267,20 @@ IDENTITY_LOGIN = "http://{}/identity/api/auth/login".format(
 IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
+# Hosts ('host' or 'host:port', comma separated) the contact_mechanic feature
+# may call back to. Set MECHANIC_API_ALLOWED_HOSTS for non-local deployments.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS", "localhost,127.0.0.1,crapi-web,crapi-workshop"
+    ).split(",")
+    if host.strip()
+]
+MECHANIC_API_PATH_SUFFIX = "/api/mechanic/receive_report"
+# TLS verification for outbound HTTPS requests. Certificates are always
+# verified; set OUTBOUND_TLS_CA_BUNDLE to the path of a CA bundle file (or
+# directory) when services use certificates signed by a private CA.
+OUTBOUND_TLS_VERIFY = os.environ.get("OUTBOUND_TLS_CA_BUNDLE") or True
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(

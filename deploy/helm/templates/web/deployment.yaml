@@ -32,3 +32,16 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.web.config.name }}
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls-key
+              mountPath: /app/certs/server.key
+              subPath: server.key
+              readOnly: true
+          {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ required "tlsKeySecret is required when tlsEnabled is true (Secret with key server.key)" .Values.tlsKeySecret }}
+      {{- end }}
