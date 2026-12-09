@@ -14,8 +14,18 @@
 
 
 cd "$(dirname $0)"
+# Credentials are not stored in git. Export them before running this script.
+: "${DB_PASSWORD:?DB_PASSWORD must be set}" "${MONGO_DB_PASSWORD:?MONGO_DB_PASSWORD must be set}"
+: "${JWT_SECRET:?JWT_SECRET must be set}" "${SECRET_KEY:?SECRET_KEY must be set}"
+: "${API_GATEWAY_PASSWORD:?API_GATEWAY_PASSWORD must be set}"
 kubectl create namespace crapi
 
+kubectl create -n crapi secret generic crapi-secrets \
+  --from-literal=DB_PASSWORD="$DB_PASSWORD" \
+  --from-literal=MONGO_DB_PASSWORD="$MONGO_DB_PASSWORD" \
+  --from-literal=JWT_SECRET="$JWT_SECRET" \
+  --from-literal=SECRET_KEY="$SECRET_KEY" \
+  --from-literal=API_GATEWAY_PASSWORD="$API_GATEWAY_PASSWORD"
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb

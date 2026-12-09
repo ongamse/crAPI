@@ -181,8 +181,14 @@ You can change the smtp configuration if required however all emails with domain
     ```
     cd deploy/helm
 
-    helm install --namespace crapi crapi . --values values.yaml
+    helm install --namespace crapi crapi . --values values.yaml \
+      --set jwtSecret="$JWT_SECRET" \
+      --set apiGatewayPassword="$API_GATEWAY_PASSWORD" \
+      --set workshop.config.secretKey="$SECRET_KEY" \
+      --set postgresdb.config.postgresPassword="$DB_PASSWORD" \
+      --set mongodb.config.mongoPassword="$MONGO_DB_PASSWORD"
     ```
+    The chart does not ship default credentials; provide your own values for the settings above.
 
 3. If using minikube, create a tunnel to initialize the LoadBalancers
     ```
