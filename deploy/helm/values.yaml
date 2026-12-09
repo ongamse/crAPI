@@ -127,6 +127,8 @@ workshop:
     mongoDbDriver: mongodb
     secretKey: crapi
     filesLimit: 1000
+    # comma separated hostname[:port] list the contact mechanic feature may call
+    mechanicApiAllowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
