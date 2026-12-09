@@ -25,5 +25,7 @@ data:
     API_GATEWAY_CA_BUNDLE: {{ .Values.workshop.config.apiGatewayCaBundle | default "" | quote }}
     IDENTITY_CA_BUNDLE: {{ .Values.workshop.config.identityCaBundle | default "" | quote }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
+    TLS_KEY: /app/tls/server.key
+    TLS_CERTIFICATE: certs/server.crt
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
     MECHANIC_API_ALLOWED_HOSTS: {{ .Values.workshop.config.mechanicApiAllowedHosts | default "" | quote }}

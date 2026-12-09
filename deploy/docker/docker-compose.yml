@@ -45,10 +45,12 @@ services:
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
-      - TLS_KEYSTORE=classpath:certs/server.p12
+      - TLS_KEYSTORE=file:/app/tls/server.p12
       - TLS_KEYSTORE_PASSWORD=passw0rd
       - TLS_KEY_PASSWORD=passw0rd
       - TLS_KEY_ALIAS=identity
+    volumes:
+      - ${TLS_DIR:-./tls}:/app/tls:ro
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -88,7 +90,9 @@ services:
       - MONGO_DB_NAME=crapi
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
-      - TLS_KEY=certs/server.key
+      - TLS_KEY=/app/tls/server.key
+    volumes:
+      - ${TLS_DIR:-./tls}:/app/tls:ro
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -134,8 +138,10 @@ services:
       - IDENTITY_CA_BUNDLE=${IDENTITY_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
-      - TLS_KEY=certs/server.key
+      - TLS_KEY=/app/tls/server.key
       - FILES_LIMIT=1000
+    volumes:
+      - ${TLS_DIR:-./tls}:/app/tls:ro
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -161,6 +167,7 @@ services:
     image: crapi/crapi-chatbot:${VERSION:-latest}
     environment:
       - TLS_ENABLED=${TLS_ENABLED:-false}
+      - TLS_KEY=/app/tls/server.key
       - SERVER_PORT=${CHATBOT_SERVER_PORT:-5002}
       - WEB_SERVICE=crapi-web
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
@@ -188,6 +195,8 @@ services:
         condition: service_healthy
       chromadb:
         condition: service_healthy
+    volumes:
+      - ${TLS_DIR:-./tls}:/app/tls:ro
     # ports:
     #  - "${LISTEN_IP:-127.0.0.1}:5002:5002"
 
@@ -206,6 +215,9 @@ services:
       - CHATBOT_SERVICE=crapi-chatbot:${CHATBOT_SERVER_PORT:-5002}
       - MAILHOG_WEB_SERVICE=mailhog:8025
       - TLS_ENABLED=${TLS_ENABLED:-false}
+      - TLS_KEY=/app/tls/server.key
+    volumes:
+      - ${TLS_DIR:-./tls}:/app/tls:ro
     depends_on:
       crapi-community:
         condition: service_healthy

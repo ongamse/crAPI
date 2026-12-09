@@ -8,6 +8,8 @@ apiGatewayServiceInstall: false
 enableLog4j: true
 enableShellInjection: true
 tlsEnabled: true
+# Name of the Secret holding server.key and server.p12 (not stored in git).
+tlsSecretName: crapi-tls
 
 web:
   image: crapi/crapi-web

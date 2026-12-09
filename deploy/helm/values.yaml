@@ -12,6 +12,10 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 apiGatewayPassword: ""
 tlsEnabled: false
+# TLS private keys are not stored in git. When tlsEnabled is true, create a Secret
+# (e.g. kubectl create secret generic crapi-tls --from-file=server.key --from-file=server.p12)
+# and set tlsSecretName to its name. It is mounted read-only at /app/tls.
+tlsSecretName: ""
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -75,7 +79,7 @@ identity:
     smtpAuth: true
     smtpStartTLS: true
     keyStoreType: PKCS12
-    keyStore: classpath:certs/server.p12
+    keyStore: file:/app/tls/server.p12
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity

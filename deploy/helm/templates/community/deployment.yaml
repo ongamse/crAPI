@@ -42,10 +42,22 @@ spec:
             - "service"
             - {{ .Values.identity.service.name | quote }}
       {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls-key-secret
+          secret:
+            secretName: {{ required "tlsSecretName must be set when tlsEnabled is true" .Values.tlsSecretName }}
+      {{- end }}
       containers:
         - name: {{ .Values.community.name }}
           image: {{ .Values.community.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - mountPath: "/app/tls"
+              name: tls-key-secret
+              readOnly: true
+          {{- end }}
           ports:
             - containerPort: {{ .Values.community.port }}
           envFrom:
