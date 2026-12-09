@@ -4,3 +4,6 @@ metadata:
   name: crapi-chatbot-configmap
   labels:
     app: crapi-chatbot
+data:
+    DB_USER: admin
+    MONGO_DB_USER: admin
