@@ -10,3 +10,5 @@ deploy/docker/tls/
 *.key
 *.p12
 *.keystore
+deploy/*/keys/jwks.json
+services/identity/jwks.json
