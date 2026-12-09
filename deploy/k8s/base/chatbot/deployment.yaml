@@ -21,6 +21,19 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-chatbot-configmap
+        # DB passwords come from an operator-provisioned Secret (not stored in git).
+        # Create it with keys DB_PASSWORD and MONGO_DB_PASSWORD before deploying.
+        env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-chatbot-db-secret
+                  key: DB_PASSWORD
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-chatbot-db-secret
+                  key: MONGO_DB_PASSWORD
         resources:
           limits:
             cpu: "500m"

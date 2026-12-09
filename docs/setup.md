@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: No signing key is stored in the repository. By default the identity service generates an ephemeral RSA key at startup (issued tokens become invalid after a restart). To use a persistent key, add your own *jwks.json* (single RS256 RSA key) in the *keys* folder of each deployment folder such as `/deploy/docker/keys` (git-ignored; never commit it)
 
 ## Docker and docker compose
 
@@ -181,8 +181,14 @@ You can change the smtp configuration if required however all emails with domain
     ```
     cd deploy/helm
 
-    helm install --namespace crapi crapi . --values values.yaml
+    helm install --namespace crapi crapi . --values values.yaml \
+      --set jwtSecret="$JWT_SECRET" \
+      --set apiGatewayPassword="$API_GATEWAY_PASSWORD" \
+      --set workshop.config.secretKey="$SECRET_KEY" \
+      --set postgresdb.config.postgresPassword="$DB_PASSWORD" \
+      --set mongodb.config.mongoPassword="$MONGO_DB_PASSWORD"
     ```
+    The chart does not ship default credentials; provide your own values for the settings above.
 
 3. If using minikube, create a tunnel to initialize the LoadBalancers
     ```

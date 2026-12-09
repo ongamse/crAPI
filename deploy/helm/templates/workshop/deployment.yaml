@@ -35,10 +35,22 @@ spec:
             - "service"
             - {{ .Values.community.service.name | quote }}
       {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls-key-secret
+          secret:
+            secretName: {{ required "tlsSecretName must be set when tlsEnabled is true" .Values.tlsSecretName }}
+      {{- end }}
       containers:
         - name: {{ .Values.workshop.name }}
           image: {{ .Values.workshop.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - mountPath: "/app/tls"
+              name: tls-key-secret
+              readOnly: true
+          {{- end }}
           ports:
             - containerPort: {{ .Values.workshop.port }}
           envFrom:

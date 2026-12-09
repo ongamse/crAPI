@@ -8,18 +8,25 @@ metadata:
 data:
     LOG_LEVEL: {{ .Values.logLevel | upper }}
     IDENTITY_SERVICE: {{ .Values.identity.service.name }}:{{ .Values.identity.port }}
-    SECRET_KEY: {{ .Values.workshop.config.secretKey }}
+    SECRET_KEY: {{ required "workshop.config.secretKey must be set" .Values.workshop.config.secretKey | quote }}
     DB_HOST: {{ .Values.postgresdb.service.name }}
     DB_USER: {{ .Values.postgresdb.config.postgresUser }}
-    DB_PASSWORD: {{ .Values.postgresdb.config.postgresPassword }}
+    DB_PASSWORD: {{ required "postgresdb.config.postgresPassword must be set" .Values.postgresdb.config.postgresPassword | quote }}
     DB_NAME: {{ .Values.postgresdb.config.postgresDbName }}
     DB_PORT: {{ .Values.postgresdb.port | quote }}
     MONGO_DB_HOST: {{ .Values.mongodb.service.name }}
     MONGO_DB_PORT: {{ .Values.mongodb.port | quote }}
     MONGO_DB_USER: {{ .Values.mongodb.config.mongoUser }}
-    MONGO_DB_PASSWORD: {{ .Values.mongodb.config.mongoPassword }}
+    MONGO_DB_PASSWORD: {{ required "mongodb.config.mongoPassword must be set" .Values.mongodb.config.mongoPassword | quote }}
     MONGO_DB_NAME: {{ .Values.mongodb.config.mongoDbName }}
     SERVER_PORT: {{ .Values.workshop.port | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
+    API_GATEWAY_PASSWORD: {{ required "apiGatewayPassword must be set" .Values.apiGatewayPassword | quote }}
+    API_GATEWAY_CA_BUNDLE: {{ .Values.workshop.config.apiGatewayCaBundle | default "" | quote }}
+    IDENTITY_CA_BUNDLE: {{ .Values.workshop.config.identityCaBundle | default "" | quote }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
+    TLS_KEY: /app/tls/server.key
+    TLS_CERTIFICATE: certs/server.crt
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
+    ALLOWED_HOSTS: {{ printf "localhost,127.0.0.1,0.0.0.0,[::1],%s,%s.%s.svc,%s.%s.svc.cluster.local%s" .Values.workshop.service.name .Values.workshop.service.name .Release.Namespace .Values.workshop.service.name .Release.Namespace (ternary (printf ",%s" .Values.workshop.config.allowedHosts) "" (not (empty .Values.workshop.config.allowedHosts))) | quote }}
+    MECHANIC_API_ALLOWED_HOSTS: {{ .Values.workshop.config.mechanicApiAllowedHosts | default "" | quote }}
