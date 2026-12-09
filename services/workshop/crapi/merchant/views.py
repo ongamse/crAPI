@@ -95,6 +95,24 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Only forward the caller's Authorization value if it is a safe header
+        # value (no CR/LF or other control characters -> no header injection).
+        auth_header = request.META.get("HTTP_AUTHORIZATION")
+        if auth_header is not None and (
+            not isinstance(auth_header, str)
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in auth_header)
+        ):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -102,7 +120,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": auth_header},
                     verify=False,
                     allow_redirects=False,
                 )

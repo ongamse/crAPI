@@ -160,6 +160,25 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400, url)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
 
+    def test_contact_mechanic_rejects_header_injection(self):
+        """
+        Authorization value containing CR/LF is not forwarded
+        should get a bad request and no outbound request is made
+        :return: None
+        """
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **{
+                    "HTTP_AUTHORIZATION": self.user_auth_headers["HTTP_AUTHORIZATION"]
+                    + "\r\nX-Injected: 1"
+                },
+                content_type="application/json"
+            )
+            mock_get.assert_not_called()
+        self.assertEqual(res.status_code, 400)
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
