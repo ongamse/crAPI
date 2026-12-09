@@ -72,6 +72,14 @@ MECHANIC_API_ALLOWED_HOSTS = [
     for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+# Optional path to a PEM CA bundle used to verify the API gateway certificate.
+# Unset -> the default trust store (certifi / REQUESTS_CA_BUNDLE) is used.
+API_GATEWAY_CA_BUNDLE = os.environ.get("API_GATEWAY_CA_BUNDLE") or True
+# Optional path to a PEM CA bundle used to verify the identity service
+# certificate when TLS is enabled (e.g. a private / self-signed CA).
+# Unset -> the default trust store is used. Certificate verification is
+# never disabled.
+IDENTITY_CA_BUNDLE = os.environ.get("IDENTITY_CA_BUNDLE") or True
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 

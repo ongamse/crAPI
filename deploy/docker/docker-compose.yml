@@ -130,6 +130,8 @@ services:
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment}
       - MECHANIC_API_ALLOWED_HOSTS=${MECHANIC_API_ALLOWED_HOSTS:-}
+      - API_GATEWAY_CA_BUNDLE=${API_GATEWAY_CA_BUNDLE:-}
+      - IDENTITY_CA_BUNDLE=${IDENTITY_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key
