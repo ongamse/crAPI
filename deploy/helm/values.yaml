@@ -135,6 +135,9 @@ workshop:
     filesLimit: 1000
     # comma separated hostname[:port] list the contact mechanic feature may call
     mechanicApiAllowedHosts: ""
+    # extra comma separated hostnames accepted in the Host header (the service
+    # name, localhost and in-cluster service DNS names are always allowed)
+    allowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
