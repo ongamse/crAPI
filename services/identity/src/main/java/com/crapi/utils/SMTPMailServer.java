@@ -65,21 +65,61 @@ public class SMTPMailServer {
         log.info("Using Mail Configuration for sending email: " + sendMail);
       }
 
+      // Reject header injection (CR/LF/control characters) in header-bound values.
+      for (InternetAddress emailAddress : emails) {
+        emailAddress.validate();
+      }
+      String safeSubject = requireNoControlChars(subject, "subject");
+      requireNoControlChars(sendMail, "recipient");
+      String safeBody = stripControlChars(body);
+
       Message msg = new MimeMessage(session);
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
-      msg.setContent(body, "text/html");
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
+      msg.setContent(safeBody, "text/html");
       msg.setSentDate(new Date());
 
       MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
+      messageBodyPart.setContent(safeBody, "text/html");
 
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  private static boolean isControlChar(char c) {
+    return Character.isISOControl(c);
+  }
+
+  /** Returns the value unchanged, or throws if it contains any control character (incl. CR/LF). */
+  static String requireNoControlChars(String value, String field) {
+    if (value == null) {
+      return null;
+    }
+    for (int i = 0; i < value.length(); i++) {
+      if (isControlChar(value.charAt(i))) {
+        throw new IllegalArgumentException("Illegal control character in mail " + field);
+      }
+    }
+    return value;
+  }
+
+  /** Removes control characters from the body, keeping tab, CR and LF used for formatting. */
+  static String stripControlChars(String value) {
+    if (value == null) {
+      return null;
+    }
+    StringBuilder sb = new StringBuilder(value.length());
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (!isControlChar(c) || c == '\t' || c == '\n' || c == '\r') {
+        sb.append(c);
+      }
+    }
+    return sb.toString();
   }
 }
