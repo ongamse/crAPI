@@ -170,6 +170,44 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400, url)
             mock_get.assert_not_called()
 
+    def test_is_safe_header_value(self):
+        """
+        values with CR/LF or other control characters must not be accepted
+        as outbound header values
+        :return: None
+        """
+        from crapi.merchant.views import is_safe_header_value
+
+        self.assertTrue(is_safe_header_value("Bearer abc.def-ghi"))
+        for value in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\rX",
+            "Bearer abc\x00",
+            "Bearer abc\x7f",
+            None,
+        ]:
+            self.assertFalse(is_safe_header_value(value), repr(value))
+
+    def test_contact_mechanic_rejects_unsafe_authorization_header(self):
+        """
+        an Authorization header that fails the header safety check
+        should get a 400 and no outbound request
+        :return: None
+        """
+        with patch(
+            "crapi.merchant.views.is_safe_header_value", return_value=False
+        ), patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["message"], messages.INVALID_AUTHORIZATION_HEADER)
+        mock_get.assert_not_called()
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
