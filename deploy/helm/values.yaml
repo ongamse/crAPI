@@ -24,6 +24,9 @@ credentials:
   keyPassword: ""
   chatbotApiPassword: ""
 tlsEnabled: false
+# Comma separated origins allowed to make cross-origin requests to identity/workshop.
+# Empty (default) = same-origin only; the web UI is served same-origin through the gateway.
+corsAllowedOrigins: ""
 # Name of an operator-created Secret holding server.crt and server.key (not stored in git); mounted at /app/certs when tlsEnabled is true
 tlsCertsSecret: ""
 jwtExpiration: 604800000
