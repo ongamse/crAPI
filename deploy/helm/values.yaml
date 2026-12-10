@@ -88,6 +88,9 @@ identity:
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
     keyAlias: identity
+    # Optional truststore path (mounted by the operator) used to verify the API gateway certificate.
+    apiGatewayTrustStore: ""
+    apiGatewayTrustStoreType: ""
   deploymentLabels:
     app: crapi-identity
   podLabels:
@@ -137,6 +140,8 @@ workshop:
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
     filesLimit: 1000
+    # Optional CA bundle path (mounted by the operator) for verifying outbound HTTPS calls.
+    tlsCaBundle: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:

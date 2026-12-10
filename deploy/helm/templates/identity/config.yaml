@@ -32,3 +32,9 @@ data:
   TLS_KEYSTORE_TYPE: {{ .Values.identity.config.keyStoreType }}
   TLS_KEYSTORE: {{ .Values.identity.config.keyStore }}
   TLS_KEY_ALIAS: {{ .Values.identity.config.keyAlias }}
+  {{- with .Values.identity.config.apiGatewayTrustStore }}
+  API_GATEWAY_TRUSTSTORE: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.identity.config.apiGatewayTrustStoreType }}
+  API_GATEWAY_TRUSTSTORE_TYPE: {{ . | quote }}
+  {{- end }}

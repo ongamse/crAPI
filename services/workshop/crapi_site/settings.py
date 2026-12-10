@@ -264,3 +264,10 @@ if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_HEALTH = "https://{}/identity/health_check".format(
         get_env_value("IDENTITY_SERVICE")
     )
+
+# TLS certificate verification for outbound HTTPS calls is always on. Operators
+# using private / self-signed CAs point this (or REQUESTS_CA_BUNDLE) at a CA
+# bundle file; otherwise the default trust store is used.
+OUTBOUND_TLS_VERIFY = (
+    os.environ.get("TLS_CA_BUNDLE") or os.environ.get("REQUESTS_CA_BUNDLE") or True
+)
