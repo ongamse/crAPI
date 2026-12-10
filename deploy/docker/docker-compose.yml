@@ -72,6 +72,8 @@ services:
   crapi-community:
     container_name: crapi-community
     image: crapi/crapi-community:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8087:8087"
     environment:
@@ -112,6 +114,8 @@ services:
   crapi-workshop:
     container_name: crapi-workshop
     image: crapi/crapi-workshop:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8000:8000"
     environment:
@@ -159,6 +163,8 @@ services:
   crapi-chatbot:
     container_name: crapi-chatbot
     image: crapi/crapi-chatbot:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     environment:
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - SERVER_PORT=${CHATBOT_SERVER_PORT:-5002}
@@ -194,6 +200,8 @@ services:
   crapi-web:
     container_name: crapi-web
     image: crapi/crapi-web:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     ports:
       - "${LISTEN_IP:-127.0.0.1}:8888:80"
       - "${LISTEN_IP:-127.0.0.1}:30080:80"
