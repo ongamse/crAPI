@@ -23,4 +23,5 @@ data:
     TLS_CA_BUNDLE: {{ . | quote }}
     {{- end }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
+    DJANGO_ALLOWED_HOSTS: {{ join "," (compact (list "localhost" "127.0.0.1" "[::1]" "0.0.0.0" .Values.workshop.service.name .Values.workshop.config.extraAllowedHosts)) | quote }}
     CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | default "" | quote }}

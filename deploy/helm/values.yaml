@@ -147,6 +147,9 @@ workshop:
     filesLimit: 1000
     # Optional CA bundle path (mounted by the operator) for verifying outbound HTTPS calls.
     tlsCaBundle: ""
+    # Optional extra comma separated Host names the workshop accepts (in addition
+    # to localhost and the workshop service name), e.g. an external DNS name.
+    extraAllowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:

@@ -61,7 +61,19 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (comma separated host names, no ports) to defend against
+# DNS rebinding / Host header attacks. The defaults cover local use, the
+# container health check (0.0.0.0) and the in-cluster service name that the web
+# proxy sends as the Host header. Operators serving the workshop under other
+# names set DJANGO_ALLOWED_HOSTS. Wildcards that match every host are ignored.
+_DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop"
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", _DEFAULT_ALLOWED_HOSTS).split(
+        ","
+    )
+    if host.strip() and host.strip() != "*"
+]
 
 # Extra "host[:port]" values (comma separated) that the contact mechanic
 # feature may call back, in addition to the host serving the request itself.
