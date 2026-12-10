@@ -2,13 +2,27 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Credentials are not stored in git. Supply them at install time, e.g.
+#   helm install crapi . --set credentials.dbPassword=... --set credentials.mongoPassword=... \
+#     --set credentials.workshopSecretKey=... --set credentials.apiGatewayPassword=... \
+#     --set credentials.smtpPass=... --set credentials.keyStorePassword=... \
+#     --set credentials.keyPassword=... --set credentials.chatbotApiPassword=...
+# or point credentials.existingSecret at a pre-created Secret with the same keys.
+credentials:
+  existingSecret: ""
+  dbPassword: ""
+  mongoPassword: ""
+  workshopSecretKey: ""
+  apiGatewayPassword: ""
+  smtpPass: ""
+  keyStorePassword: ""
+  keyPassword: ""
+  chatbotApiPassword: ""
 tlsEnabled: false
 jwtExpiration: 604800000
 openAIApiKey: ""
@@ -68,14 +82,11 @@ identity:
     smtpHost: "smtp.example.com"
     smtpPort: 587
     smtpEmail: "user@example.com"
-    smtpPass: "xxxxxxxxxxxxxx"
     smtpFrom: "no-reply@example.com"
     smtpAuth: true
     smtpStartTLS: true
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
-    keyStorePassword: passw0rd
-    keyPassword: passw0rd
     keyAlias: identity
   deploymentLabels:
     app: crapi-identity
@@ -125,7 +136,6 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     filesLimit: 1000
   deploymentLabels:
     app: crapi-workshop
@@ -151,11 +161,9 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
-    apiPassword: Admin!123
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
     # type: "manual"
@@ -233,9 +241,7 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +284,6 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
     postgresDbName: crapi
   storage:
     # type: "manual"
