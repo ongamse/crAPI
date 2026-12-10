@@ -21,6 +21,20 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-chatbot-configmap
+        # Passwords come from an operator-supplied Secret (not stored in git), e.g.:
+        # kubectl create secret generic crapi-chatbot-db-credentials \
+        #   --from-literal=DB_PASSWORD=... --from-literal=MONGO_DB_PASSWORD=...
+        env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-chatbot-db-credentials
+                  key: DB_PASSWORD
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-chatbot-db-credentials
+                  key: MONGO_DB_PASSWORD
         resources:
           limits:
             cpu: "500m"
