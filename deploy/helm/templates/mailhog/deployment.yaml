@@ -52,6 +52,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.mailhog.config.name }}
+          env:
+            - name: MH_MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret | default (printf "%s-credentials" .Release.Name) }}
+                  key: MH_MONGO_URI
           {{- if .Values.mailhog.resources }}
           resources:
             {{- toYaml .Values.mailhog.resources | nindent 12 }}

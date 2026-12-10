@@ -45,15 +45,43 @@ spec:
           args:
             - "service"
             - {{ .Values.chromadb.service.name | quote }}
+      {{- if and .Values.tlsEnabled .Values.tlsCertsSecret }}
+      volumes:
+        - name: tls-certs
+          secret:
+            secretName: {{ .Values.tlsCertsSecret }}
+      {{- end }}
       containers:
         - name: {{ .Values.chatbot.name }}
           image: {{ .Values.chatbot.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          {{- if and .Values.tlsEnabled .Values.tlsCertsSecret }}
+          volumeMounts:
+            - name: tls-certs
+              mountPath: /app/certs
+              readOnly: true
+          {{- end }}
           ports:
             - containerPort: {{ .Values.chatbot.port }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.chatbot.config.name }}
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret | default (printf "%s-credentials" .Release.Name) }}
+                  key: DB_PASSWORD
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret | default (printf "%s-credentials" .Release.Name) }}
+                  key: MONGO_DB_PASSWORD
+            - name: API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret | default (printf "%s-credentials" .Release.Name) }}
+                  key: API_PASSWORD
           {{- if .Values.chatbot.resources }}
           resources:
             {{- toYaml .Values.chatbot.resources | nindent 12 }}

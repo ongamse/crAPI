@@ -23,12 +23,12 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD (operator-supplied, not stored in git)}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - SERVER_PORT=${IDENTITY_SERVER_PORT:-8080}
       - ENABLE_SHELL_INJECTION=${ENABLE_SHELL_INJECTION:-false}
-      - JWT_SECRET=crapi
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
       - MAILHOG_HOST=mailhog
       - MAILHOG_PORT=1025
       - MAILHOG_DOMAIN=example.com
@@ -42,6 +42,10 @@ services:
       - JWT_EXPIRATION=604800000
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD (operator-supplied, not stored in git)}
+      - API_GATEWAY_TRUSTSTORE=${API_GATEWAY_TRUSTSTORE:-}
+      - API_GATEWAY_TRUSTSTORE_PASSWORD=${API_GATEWAY_TRUSTSTORE_PASSWORD:-}
+      - API_GATEWAY_TRUSTSTORE_TYPE=${API_GATEWAY_TRUSTSTORE_TYPE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
       - TLS_KEYSTORE=classpath:certs/server.p12
@@ -69,6 +73,8 @@ services:
   crapi-community:
     container_name: crapi-community
     image: crapi/crapi-community:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8087:8087"
     environment:
@@ -76,14 +82,14 @@ services:
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD (operator-supplied, not stored in git)}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - SERVER_PORT=${COMMUNITY_SERVER_PORT:-8087}
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD (operator-supplied, not stored in git)}
       - MONGO_DB_NAME=crapi
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
@@ -109,6 +115,8 @@ services:
   crapi-workshop:
     container_name: crapi-workshop
     image: crapi/crapi-workshop:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8000:8000"
     environment:
@@ -116,21 +124,25 @@ services:
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD (operator-supplied, not stored in git)}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - SERVER_PORT=${WORKSHOP_SERVER_PORT:-8000}
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD (operator-supplied, not stored in git)}
       - MONGO_DB_NAME=crapi
-      - SECRET_KEY=crapi
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY (operator-supplied, not stored in git)}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD (operator-supplied, not stored in git)}
+      - TLS_CA_BUNDLE=${TLS_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key
       - FILES_LIMIT=1000
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop}
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -154,6 +166,8 @@ services:
   crapi-chatbot:
     container_name: crapi-chatbot
     image: crapi/crapi-chatbot:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     environment:
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - SERVER_PORT=${CHATBOT_SERVER_PORT:-5002}
@@ -161,13 +175,13 @@ services:
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin
-      - DB_PASSWORD=crapisecretpassword
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD (operator-supplied, not stored in git)}
       - DB_HOST=postgresdb
       - DB_PORT=5432
       - MONGO_DB_HOST=mongodb
       - MONGO_DB_PORT=27017
       - MONGO_DB_USER=admin
-      - MONGO_DB_PASSWORD=crapisecretpassword
+      - MONGO_DB_PASSWORD=${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD (operator-supplied, not stored in git)}
       - MONGO_DB_NAME=crapi
       - API_USER=admin@example.com
       - API_PASSWORD=Admin!123
@@ -189,6 +203,8 @@ services:
   crapi-web:
     container_name: crapi-web
     image: crapi/crapi-web:${VERSION:-latest}
+    volumes:
+      - ${TLS_CERTS_DIR:-./certs}:/app/certs:ro
     ports:
       - "${LISTEN_IP:-127.0.0.1}:8888:80"
       - "${LISTEN_IP:-127.0.0.1}:30080:80"
@@ -225,7 +241,7 @@ services:
     command: ["postgres", "-c", "max_connections=500"]
     environment:
       POSTGRES_USER: admin
-      POSTGRES_PASSWORD: crapisecretpassword
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD (operator-supplied, not stored in git)}
       POSTGRES_DB: crapi
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:5432:5432"
@@ -247,7 +263,7 @@ services:
     image: 'mongo:4.4'
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: crapisecretpassword
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD (operator-supplied, not stored in git)}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:27017:27017"
     healthcheck:
@@ -285,7 +301,7 @@ services:
     container_name: mailhog
     image: crapi/mailhog:${VERSION:-latest}
     environment:
-      MH_MONGO_URI: admin:crapisecretpassword@mongodb:27017
+      MH_MONGO_URI: admin:${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD (operator-supplied, not stored in git)}@mongodb:27017
       MH_STORAGE: mongodb
     ports:
       #  - "127.0.0.1:1025:1025" # smtp server
@@ -304,6 +320,8 @@ services:
   api.mypremiumdealership.com:
     container_name: api.mypremiumdealership.com
     image: crapi/gateway-service:${VERSION:-latest}
+    environment:
+      - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD (operator-supplied, not stored in git)}
     #ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8443:443" # https
     healthcheck:

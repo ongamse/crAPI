@@ -40,6 +40,18 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-community-configmap
+        # Credentials come from the operator-supplied Secret 'crapi-credentials' (not stored in git); see deploy.sh.
+        env:
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-credentials
+                key: DB_PASSWORD
+          - name: MONGO_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-credentials
+                key: MONGO_DB_PASSWORD
         resources:
           limits:
             cpu: "500m"

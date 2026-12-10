@@ -23,6 +23,13 @@ spec:
           envFrom:
             - configMapRef:
                 name: postgres-config
+          # Credentials come from the operator-supplied Secret 'crapi-credentials' (not stored in git); see deploy.sh.
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: DB_PASSWORD
 
           volumeMounts:
             - mountPath: /var/lib/postgresql/data

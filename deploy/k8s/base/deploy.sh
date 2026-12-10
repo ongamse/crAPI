@@ -4,6 +4,15 @@ kubectl create namespace crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
 kubectl create -n secret generic jwt-key-secret --from-file=../keys
+# Credentials are not stored in git. Export these before running this script.
+kubectl create secret generic crapi-credentials -n crapi \
+  --from-literal=DB_PASSWORD="${DB_PASSWORD:?Set DB_PASSWORD}" \
+  --from-literal=MONGO_DB_PASSWORD="${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD}" \
+  --from-literal=SECRET_KEY="${SECRET_KEY:?Set SECRET_KEY}" \
+  --from-literal=API_GATEWAY_PASSWORD="${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD}"
+kubectl create secret generic crapi-chatbot-db-credentials -n crapi \
+  --from-literal=DB_PASSWORD="${DB_PASSWORD}" \
+  --from-literal=MONGO_DB_PASSWORD="${MONGO_DB_PASSWORD}"
 kubectl apply -n crapi -f ./rbac
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres
