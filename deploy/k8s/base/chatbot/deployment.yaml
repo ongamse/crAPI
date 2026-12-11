@@ -21,9 +21,14 @@ spec:
         env:
             - name: MONGO_DB_PASSWORD
               valueFrom:
-                configMapKeyRef:
-                  name: mongodb-config
-                  key: MONGO_INITDB_ROOT_PASSWORD
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: MONGO_DB_PASSWORD
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: DB_PASSWORD
         envFrom:
             - configMapRef:
                 name: crapi-chatbot-configmap

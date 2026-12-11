@@ -9,7 +9,6 @@ metadata:
     {{- end }}
 data:
   LOG_LEVEL: {{ .Values.logLevel | upper }}
-  JWT_SECRET: {{ .Values.jwtSecret }} #Used for creating a JWT. Can be anything
   APP_NAME: {{ .Values.identity.config.appName }}
   ENABLE_SHELL_INJECTION: {{ .Values.enableShellInjection | quote }}
   ENABLE_LOG4J: {{ .Values.enableLog4j | quote }}
@@ -36,4 +35,5 @@ data:
   TLS_KEYSTORE: {{ .Values.identity.config.keyStore }}
   TLS_KEYSTORE_PASSWORD: {{ .Values.identity.config.keyStorePassword }}
   TLS_KEY_PASSWORD: {{ .Values.identity.config.keyPassword }}
+  API_GATEWAY_PASSWORD: {{ .Values.apiGatewayPassword | quote }}
   TLS_KEY_ALIAS: {{ .Values.identity.config.keyAlias }}

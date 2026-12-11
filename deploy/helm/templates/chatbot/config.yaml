@@ -18,12 +18,12 @@ data:
     MONGO_DB_HOST: {{ .Values.mongodb.service.name }}
     MONGO_DB_PORT: {{ .Values.mongodb.port | quote }}
     MONGO_DB_USER: {{ .Values.mongodb.config.mongoUser }}
-    MONGO_DB_PASSWORD: {{ .Values.mongodb.config.mongoPassword }}
+    MONGO_DB_PASSWORD: {{ required "mongodb.config.mongoPassword is required (--set mongodb.config.mongoPassword=...)" .Values.mongodb.config.mongoPassword | quote }}
     MONGO_DB_NAME: {{ .Values.mongodb.config.mongoDbName }}
     CHATBOT_OPENAI_API_KEY: {{ .Values.openAIApiKey }}
     DEFAULT_MODEL: {{ .Values.chatbot.config.defaultModel | quote }}
     CHROMA_HOST: {{ .Values.chromadb.service.name }}
     CHROMA_PORT: {{ .Values.chromadb.port | quote }}
     API_USER: {{ .Values.chatbot.config.apiUser | quote }}
-    API_PASSWORD: {{ .Values.chatbot.config.apiPassword | quote }}
+    API_PASSWORD: {{ required "chatbot.config.apiPassword is required (--set chatbot.config.apiPassword=...)" .Values.chatbot.config.apiPassword | quote }}
     OPENAPI_SPEC: {{ .Values.chatbot.config.openapiSpec | quote }}
