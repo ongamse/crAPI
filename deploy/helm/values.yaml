@@ -2,13 +2,24 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Vendor password shared by identity, workshop and the gateway: --set apiGatewayPassword=...
+apiGatewayPassword: ""
+# Outbound TLS certificates are always verified. If the gateway / identity use a
+# private CA, mount its bundle and set these (paths inside the containers).
+outboundCaBundle: ""            # workshop: PEM CA bundle path
+apiGatewayTruststore: ""        # identity: JKS/PKCS12 trust store path
+apiGatewayTruststorePassword: ""
+# Comma separated browser origins allowed for CORS on identity and workshop
+# (e.g. https://crapi.example.com). Empty = same-origin only; "*" is ignored.
+corsAllowedOrigins: ""
+# Extra comma separated Host header values accepted by workshop (Django
+# ALLOWED_HOSTS) in addition to its service name. "*" is ignored.
+workshopAllowedHosts: ""
 tlsEnabled: false
 jwtExpiration: 604800000
 openAIApiKey: ""
@@ -155,7 +166,8 @@ chatbot:
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
-    apiPassword: Admin!123
+    # Supply with --set chatbot.config.apiPassword=...
+    apiPassword: ""
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
     # type: "manual"
@@ -233,9 +245,9 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    # Supply with --set mongodb.config.mongoPassword=...
+    mongoPassword: ""
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:

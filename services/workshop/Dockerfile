@@ -36,9 +36,10 @@ RUN pip install wheel && pip wheel . --wheel-dir /app/wheels
 FROM python:3.11-alpine
 COPY --from=build /app /app
 WORKDIR /app
-RUN apk update && apk add --no-cache postgresql-libs curl
+RUN apk update && apk add --no-cache postgresql-libs curl openssl
 RUN pip install --no-index --find-links=/app/wheels -r requirements.txt
-COPY ./certs /app/certs
+# TLS key material is generated at build time; never committed. Override with TLS_CERTIFICATE / TLS_KEY.
+RUN mkdir -p /app/certs && openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -keyout /app/certs/server.key -out /app/certs/server.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,DNS:crapi-workshop" && chmod 600 /app/certs/server.key
 COPY health.sh /app/health.sh
 ARG SERVER_PORT
 EXPOSE ${SERVER_PORT}

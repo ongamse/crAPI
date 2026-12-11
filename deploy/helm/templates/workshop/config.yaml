@@ -17,9 +17,13 @@ data:
     MONGO_DB_HOST: {{ .Values.mongodb.service.name }}
     MONGO_DB_PORT: {{ .Values.mongodb.port | quote }}
     MONGO_DB_USER: {{ .Values.mongodb.config.mongoUser }}
-    MONGO_DB_PASSWORD: {{ .Values.mongodb.config.mongoPassword }}
+    MONGO_DB_PASSWORD: {{ required "mongodb.config.mongoPassword is required (--set mongodb.config.mongoPassword=...)" .Values.mongodb.config.mongoPassword | quote }}
     MONGO_DB_NAME: {{ .Values.mongodb.config.mongoDbName }}
     SERVER_PORT: {{ .Values.workshop.port | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
+    API_GATEWAY_PASSWORD: {{ .Values.apiGatewayPassword | quote }}
+    OUTBOUND_CA_BUNDLE: {{ .Values.outboundCaBundle | default "" | quote }}
+    CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | default "" | quote }}
+    ALLOWED_HOSTS: {{ printf "%s,%s" .Values.workshop.service.name (.Values.workshopAllowedHosts | default "") | quote }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}

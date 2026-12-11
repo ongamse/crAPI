@@ -4,6 +4,7 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     cmake \
     libmagic1 \
+    openssl \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory in the container
@@ -14,7 +15,8 @@ COPY requirements.txt /app/requirements.txt
 # Install any needed dependencies specified in requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY src /app
-COPY certs /app/certs
+# TLS key material is generated at build time; never committed. Override with TLS_CERTIFICATE / TLS_KEY.
+RUN mkdir -p /app/certs && openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -keyout /app/certs/server.key -out /app/certs/server.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,DNS:crapi-chatbot" && chmod 600 /app/certs/server.key
 COPY retrieval /app/retrieval
 RUN mkdir -p /app/vectorstore
 RUN mkdir -p /app/resources

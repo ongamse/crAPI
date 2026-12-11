@@ -16,7 +16,9 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 import requests
+from urllib.parse import urlparse
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
 from rest_framework.response import Response
@@ -35,6 +37,55 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+
+def is_allowed_mechanic_api(url, request_host):
+    """
+    Check that the user supplied mechanic_api url is safe to request.
+    Only http/https urls whose hostname is allowlisted are accepted. The
+    allowlist is settings.MECHANIC_API_ALLOWED_HOSTS; when it is empty,
+    only the host the request was made to is allowed.
+    :param url: user supplied mechanic_api url
+    :param request_host: host (optionally with port) of the incoming request
+    :returns True if the url may be requested, else False
+    """
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        parsed.port  # pylint: disable=pointless-statement
+        request_hostname = urlparse("//" + request_host).hostname
+    except (ValueError, AttributeError):
+        return False
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return False
+    allowed_hosts = {
+        host.strip().lower()
+        for host in getattr(settings, "MECHANIC_API_ALLOWED_HOSTS", [])
+        if host.strip()
+    }
+    if not allowed_hosts and request_hostname:
+        allowed_hosts = {request_hostname.lower()}
+    return hostname.lower() in allowed_hosts
+
+
+BEARER_TOKEN_PATTERN = re.compile(r"[\x21-\x7e]+")
+
+
+def build_forward_auth_headers(auth_header):
+    """
+    Build the outbound headers for the mechanic api from the incoming
+    Authorization header. The bearer token is re-validated (printable,
+    non-whitespace ASCII only, so no CR/LF can reach the outbound header)
+    and the header is rebuilt from it.
+    :param auth_header: incoming Authorization header value
+    :returns dict of headers, or None if the header is not a safe bearer token
+    """
+    if not isinstance(auth_header, str) or not auth_header.startswith("Bearer "):
+        return None
+    token = auth_header[len("Bearer ") :]
+    if not BEARER_TOKEN_PATTERN.fullmatch(token):
+        return None
+    return {"Authorization": "Bearer " + token}
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +130,38 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = serializer.validated_data["mechanic_api"]
+        if not is_allowed_mechanic_api(request_url, request.get_host()):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.MECHANIC_API_NOT_ALLOWED,
+            )
+            return Response(
+                {"message": messages.MECHANIC_API_NOT_ALLOWED},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        forward_headers = build_forward_auth_headers(
+            request.META.get("HTTP_AUTHORIZATION")
+        )
+        if forward_headers is None:
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers=forward_headers,
+                    verify=settings.OUTBOUND_TLS_VERIFY,
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")
