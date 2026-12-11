@@ -9,6 +9,11 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 # Vendor password shared by identity, workshop and the gateway: --set apiGatewayPassword=...
 apiGatewayPassword: ""
+# Outbound TLS certificates are always verified. If the gateway / identity use a
+# private CA, mount its bundle and set these (paths inside the containers).
+outboundCaBundle: ""            # workshop: PEM CA bundle path
+apiGatewayTruststore: ""        # identity: JKS/PKCS12 trust store path
+apiGatewayTruststorePassword: ""
 tlsEnabled: false
 jwtExpiration: 604800000
 openAIApiKey: ""

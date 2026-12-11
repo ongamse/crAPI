@@ -71,6 +71,12 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# TLS verification for outbound HTTPS calls (identity, API gateway, mechanic
+# API). Certificates are always verified; set OUTBOUND_CA_BUNDLE to the path of
+# a CA bundle when the peers use a private / self-signed CA.
+OUTBOUND_CA_BUNDLE = os.environ.get("OUTBOUND_CA_BUNDLE", "").strip()
+OUTBOUND_TLS_VERIFY = OUTBOUND_CA_BUNDLE if OUTBOUND_CA_BUNDLE else True
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = os.environ.get("API_GATEWAY_PASSWORD", "")

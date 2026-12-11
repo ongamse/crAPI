@@ -42,6 +42,8 @@ services:
       - JWT_EXPIRATION=604800000
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - API_GATEWAY_TRUSTSTORE=${API_GATEWAY_TRUSTSTORE:-}
+      - API_GATEWAY_TRUSTSTORE_PASSWORD=${API_GATEWAY_TRUSTSTORE_PASSWORD:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
       - TLS_KEYSTORE=classpath:certs/server.p12
@@ -129,6 +131,7 @@ services:
       - MECHANIC_SEED_PASSWORD=${MECHANIC_SEED_PASSWORD:-}
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - OUTBOUND_CA_BUNDLE=${OUTBOUND_CA_BUNDLE:-}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key
