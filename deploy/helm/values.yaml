@@ -14,6 +14,9 @@ apiGatewayPassword: ""
 outboundCaBundle: ""            # workshop: PEM CA bundle path
 apiGatewayTruststore: ""        # identity: JKS/PKCS12 trust store path
 apiGatewayTruststorePassword: ""
+# Comma separated browser origins allowed for CORS on identity and workshop
+# (e.g. https://crapi.example.com). Empty = same-origin only; "*" is ignored.
+corsAllowedOrigins: ""
 tlsEnabled: false
 jwtExpiration: 604800000
 openAIApiKey: ""
