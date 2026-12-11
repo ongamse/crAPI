@@ -41,6 +41,7 @@ services:
       - SMTP_AUTH=true
       - SMTP_STARTTLS=true
       - JWT_EXPIRATION=604800000
+      - JWKS=${JWKS:-}
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
       - API_GATEWAY_TRUSTSTORE=${API_GATEWAY_TRUSTSTORE:-}
