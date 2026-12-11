@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 import requests
 from urllib.parse import urlparse
 from requests.exceptions import MissingSchema, InvalidURL
@@ -65,6 +66,26 @@ def is_allowed_mechanic_api(url, request_host):
     if not allowed_hosts and request_hostname:
         allowed_hosts = {request_hostname.lower()}
     return hostname.lower() in allowed_hosts
+
+
+BEARER_TOKEN_PATTERN = re.compile(r"[\x21-\x7e]+")
+
+
+def build_forward_auth_headers(auth_header):
+    """
+    Build the outbound headers for the mechanic api from the incoming
+    Authorization header. The bearer token is re-validated (printable,
+    non-whitespace ASCII only, so no CR/LF can reach the outbound header)
+    and the header is rebuilt from it.
+    :param auth_header: incoming Authorization header value
+    :returns dict of headers, or None if the header is not a safe bearer token
+    """
+    if not isinstance(auth_header, str) or not auth_header.startswith("Bearer "):
+        return None
+    token = auth_header[len("Bearer ") :]
+    if not BEARER_TOKEN_PATTERN.fullmatch(token):
+        return None
+    return {"Authorization": "Bearer " + token}
 
 
 class ContactMechanicView(APIView):
@@ -122,6 +143,15 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        forward_headers = build_forward_auth_headers(
+            request.META.get("HTTP_AUTHORIZATION")
+        )
+        if forward_headers is None:
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -129,7 +159,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers=forward_headers,
                     verify=False,
                     allow_redirects=False,
                 )

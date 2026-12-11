@@ -159,6 +159,29 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400)
             self.assertEqual(res.json()["message"], messages.MECHANIC_API_NOT_ALLOWED)
 
+    def test_forward_auth_headers_reject_crlf(self):
+        """
+        the Authorization header forwarded to mechanic_api must be a clean
+        bearer token; CR/LF or whitespace must never reach the outbound header
+        :return: None
+        """
+        from crapi.merchant.views import build_forward_auth_headers
+
+        self.assertEqual(
+            build_forward_auth_headers("Bearer abc.def-123"),
+            {"Authorization": "Bearer abc.def-123"},
+        )
+        for value in [
+            None,
+            "",
+            "Basic abc",
+            "Bearer ",
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc def",
+        ]:
+            self.assertIsNone(build_forward_auth_headers(value))
+
     @override_settings(MECHANIC_API_ALLOWED_HOSTS=["www.google.com"])
     def test_contact_mechanic(self):
         """
