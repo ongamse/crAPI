@@ -42,8 +42,12 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
-      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      if (containsLineBreak(subject)) {
+        log.error("sendMail rejected: subject contains line break characters");
+        return;
+      }
+      InternetAddress[] emails = parseSingleRecipient(sendMail);
+      log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, emails[0].getAddress());
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -62,14 +66,14 @@ public class SMTPMailServer {
       }
       if (!useMailHog) {
         session = mailConfiguration.sendmail();
-        log.info("Using Mail Configuration for sending email: " + sendMail);
+        log.info("Using Mail Configuration for sending email: " + emails[0].getAddress());
       }
 
       Message msg = new MimeMessage(session);
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
@@ -81,5 +85,27 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  private static boolean containsLineBreak(String value) {
+    return value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0);
+  }
+
+  /**
+   * Strictly parse and validate exactly one recipient address. Rejects null/blank values, CR/LF
+   * (header injection), and address lists (recipient injection via commas/semicolons).
+   *
+   * @throws AddressException when the value is not a single valid address
+   */
+  private static InternetAddress[] parseSingleRecipient(String recipient) throws AddressException {
+    if (recipient == null || recipient.isBlank() || containsLineBreak(recipient)) {
+      throw new AddressException("Invalid recipient address");
+    }
+    InternetAddress[] parsed = InternetAddress.parse(recipient.trim(), true);
+    if (parsed.length != 1 || parsed[0].isGroup()) {
+      throw new AddressException("Exactly one recipient address is required");
+    }
+    parsed[0].validate();
+    return parsed;
   }
 }
