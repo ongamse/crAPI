@@ -17,6 +17,9 @@ apiGatewayTruststorePassword: ""
 # Comma separated browser origins allowed for CORS on identity and workshop
 # (e.g. https://crapi.example.com). Empty = same-origin only; "*" is ignored.
 corsAllowedOrigins: ""
+# Extra comma separated Host header values accepted by workshop (Django
+# ALLOWED_HOSTS) in addition to its service name. "*" is ignored.
+workshopAllowedHosts: ""
 tlsEnabled: false
 jwtExpiration: 604800000
 openAIApiKey: ""

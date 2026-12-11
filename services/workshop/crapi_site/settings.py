@@ -61,7 +61,24 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (protects against DNS rebinding / Host header attacks).
+# The defaults cover loopback, the container health check and the in-cluster /
+# compose service name used by the web proxy. Extra hostnames can be supplied
+# via ALLOWED_HOSTS (comma separated). Wildcard entries are never allowed.
+DEFAULT_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+]
+ALLOWED_HOSTS = DEFAULT_ALLOWED_HOSTS + [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+    and host.strip() not in ("*", ".")
+    and host.strip() not in DEFAULT_ALLOWED_HOSTS
+]
 
 # Hostnames the contact_mechanic feature may call (comma separated).
 # When empty, only the host the request was made to is allowed.
