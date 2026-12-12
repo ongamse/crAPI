@@ -3,7 +3,9 @@ cd "$(dirname $0)"
 kubectl create namespace crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
-kubectl create -n secret generic jwt-key-secret --from-file=../keys
+if [ -d ../keys ] && [ -n "$(ls -A ../keys)" ]; then
+  kubectl create -n secret generic jwt-key-secret --from-file=../keys
+fi
 kubectl apply -n crapi -f ./rbac
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres

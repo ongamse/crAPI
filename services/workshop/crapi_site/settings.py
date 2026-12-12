@@ -61,7 +61,33 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated Host header values this application serves (no wildcard, to
+# prevent DNS rebinding / Host header attacks). The default covers the in-repo
+# deployments: the web proxy sends "Host: crapi-workshop:<port>" (Django ignores
+# the port), local access, and the container health check (0.0.0.0). Set
+# ALLOWED_HOSTS to override, e.g. when the service is renamed or fronted by
+# another hostname.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "crapi-workshop,localhost,127.0.0.1,0.0.0.0,[::1]"
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
+
+# Comma separated host[:port] values the contact mechanic feature may call
+# (in addition to this application's own receive_report endpoint).
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+
+# TLS certificate validation for outbound HTTPS calls is always on. Set
+# OUTBOUND_CA_BUNDLE to the path of a PEM CA bundle to trust additional / private
+# CAs (e.g. the self-signed certs/server.crt); otherwise the default CA store
+# (and REQUESTS_CA_BUNDLE, if set) is used.
+OUTBOUND_TLS_VERIFY = os.environ.get("OUTBOUND_CA_BUNDLE", "").strip() or True
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
@@ -99,7 +125,21 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Only the configured origins may make cross-origin requests. Comma separated list
+# of full origins (scheme://host[:port]) via CORS_ALLOWED_ORIGINS; no wildcard and
+# no credentials.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://127.0.0.1:8888,https://127.0.0.1:8443,"
+        "http://localhost:30080,https://localhost:30443",
+    ).split(",")
+    if origin.strip() and "*" not in origin
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 

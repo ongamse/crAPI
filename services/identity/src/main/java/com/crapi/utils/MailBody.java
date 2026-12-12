@@ -19,8 +19,19 @@ import com.crapi.entity.UserDetails;
 import com.crapi.entity.VehicleDetails;
 import com.crapi.model.ChangeEmailForm;
 import com.crapi.model.ChangePhoneForm;
+import org.springframework.web.util.HtmlUtils;
 
 public class MailBody {
+
+  /**
+   * HTML-escape a value interpolated into a mail body.
+   *
+   * @param value possibly attacker controlled text
+   * @return escaped text, empty string for null
+   */
+  private static String escape(Object value) {
+    return value == null ? "" : HtmlUtils.htmlEscape(String.valueOf(value));
+  }
 
   /**
    * @param otp
@@ -54,7 +65,7 @@ public class MailBody {
     String msgBody =
         "<html><body>"
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi "
-            + name
+            + escape(name)
             + "<font>,"
             + "<br><font face='calibri'><p style = 'font-size:15px; color:#000;'>We are glad to have you on-board. Your newly purchased vehiche details are provided below. Please add it on your crAPI dashboard.</p>"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>Your vehicle information is <b>VIN: </font><font face='calibri' font color='#0000ff'>"
@@ -83,13 +94,13 @@ public class MailBody {
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi"
             + "<font>,"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>We received a request to change your account email address. The previous e-mail address is: </font><font face='calibri' font color='#0000ff'><b>"
-            + changeEmailRequest.getOld_email()
+            + escape(changeEmailRequest.getOld_email())
             + "</b></font>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'> and the new one is: <b>"
-            + changeEmailRequest.getNew_email()
+            + escape(changeEmailRequest.getNew_email())
             + "</b></font></p>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'>To complete the process, please use the following token: <b>"
-            + changeEmailRequest.getToken()
+            + escape(changeEmailRequest.getToken())
             + "</b>"
             + "<br>"
             + "<br>"
@@ -114,13 +125,13 @@ public class MailBody {
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi"
             + "<font>,"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>We received a request to change your account phone Number. The previous number is: </font><font face='calibri' font color='#0000ff'><b>"
-            + changePhoneRequest.getOld_number()
+            + escape(changePhoneRequest.getOld_number())
             + "</b></font>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'> and the new one is: <b>"
-            + changePhoneRequest.getNew_number()
+            + escape(changePhoneRequest.getNew_number())
             + "</b></font></p>"
             + "<font face='calibri' style = 'font-size:15px;color:#000;'>To complete the process, please use the following otp: <b>"
-            + changePhoneRequest.getOtp()
+            + escape(changePhoneRequest.getOtp())
             + "</b>"
             + "<br>"
             + "<br>"
@@ -144,7 +155,7 @@ public class MailBody {
     String msgBody =
         "<html><body>"
             + "<font face='calibri' style = 'font-size:15px; color:#000;'>Hi "
-            + userdetails.getName()
+            + escape(userdetails.getName())
             + "<font>,"
             + "<p><font face='calibri' style = 'font-size:15px;color:#000;'>We received a request to unlock your account. Please provide the following code to unlock your account: <b>"
             + userdetails.getUser().getCode()
