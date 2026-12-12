@@ -16,7 +16,9 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
-kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+if [ -d ../keys ] && [ -n "$(ls -A ../keys)" ]; then
+  kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+fi
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
 kubectl apply -n crapi -f ../base/postgres
