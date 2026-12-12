@@ -61,7 +61,19 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated Host header values this application serves (no wildcard, to
+# prevent DNS rebinding / Host header attacks). The default covers the in-repo
+# deployments: the web proxy sends "Host: crapi-workshop:<port>" (Django ignores
+# the port), local access, and the container health check (0.0.0.0). Set
+# ALLOWED_HOSTS to override, e.g. when the service is renamed or fronted by
+# another hostname.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "crapi-workshop,localhost,127.0.0.1,0.0.0.0,[::1]"
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 # Comma separated host[:port] values the contact mechanic feature may call
 # (in addition to this application's own receive_report endpoint).
