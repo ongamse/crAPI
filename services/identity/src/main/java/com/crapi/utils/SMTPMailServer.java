@@ -43,7 +43,7 @@ public class SMTPMailServer {
     boolean useMailHog = false;
     try {
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = parseRecipient(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,17 +69,49 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(sanitizeHeaderValue(subject));
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
-
-      MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
 
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Strictly parse a single recipient address. Rejects control characters (CR/LF header
+   * injection), multiple/group addresses and anything that is not a well formed address.
+   *
+   * @param recipient raw, possibly attacker controlled, recipient
+   * @return exactly one validated address
+   * @throws AddressException when the recipient is not a single well formed address
+   */
+  static InternetAddress[] parseRecipient(String recipient) throws AddressException {
+    if (recipient == null || recipient.trim().isEmpty()) {
+      throw new AddressException("Recipient address is empty");
+    }
+    for (int i = 0; i < recipient.length(); i++) {
+      if (Character.isISOControl(recipient.charAt(i))) {
+        throw new AddressException("Recipient address contains control characters");
+      }
+    }
+    InternetAddress[] addresses = InternetAddress.parse(recipient, true);
+    if (addresses.length != 1 || addresses[0].isGroup()) {
+      throw new AddressException("Exactly one recipient address is allowed");
+    }
+    addresses[0].validate();
+    return addresses;
+  }
+
+  /**
+   * Remove CR/LF and other control characters from a value that is placed in a mail header.
+   *
+   * @param value header value
+   * @return value safe to use in a header
+   */
+  static String sanitizeHeaderValue(String value) {
+    return value == null ? null : value.replaceAll("\\p{Cntrl}+", " ").trim();
   }
 }
