@@ -9,6 +9,36 @@ def basic_auth(username, password=""):
     return f"Basic {token}"
 
 
+def is_safe_header_value(value):
+    """
+    True when `value` is a non-empty str made only of printable ASCII
+    (0x20-0x7E, plus horizontal tab). Rejects CR, LF and every other control
+    character so the value cannot split or inject HTTP headers.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return False
+    return all(ch == "\t" or " " <= ch <= "~" for ch in value)
+
+
+def build_outbound_headers(source_headers, allowed_names):
+    """
+    Build outbound HTTP headers from an explicit allowlist of header names.
+    Only names in `allowed_names` are copied from `source_headers` (a mapping
+    keyed by the allowed name); anything else is dropped. Fails closed: returns
+    None if an allowlisted header is missing or its value is unsafe.
+    :param source_headers: mapping of header name -> untrusted value
+    :param allowed_names: iterable of allowed header names
+    :returns dict of headers or None
+    """
+    headers = {}
+    for name in allowed_names:
+        value = source_headers.get(name)
+        if not is_safe_header_value(value):
+            return None
+        headers[name] = value.strip()
+    return headers
+
+
 def _is_forbidden_address(address):
     """
     True for addresses that must never be an outbound request target:

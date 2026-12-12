@@ -27,6 +27,7 @@ import bcrypt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
+from utils.helper import build_outbound_headers
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
 
 
@@ -162,6 +163,38 @@ class MerchantTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
         self.assertFalse(mock_get.call_args.kwargs["allow_redirects"])
+        self.assertEqual(
+            mock_get.call_args.kwargs["headers"],
+            {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+        )
+
+    def test_build_outbound_headers_rejects_injection(self):
+        """
+        outbound headers are built from an allowlist; CR/LF, control
+        characters and missing values fail closed, extra headers are dropped
+        :return: None
+        """
+        allowed = ("Authorization",)
+        self.assertEqual(
+            build_outbound_headers(
+                {"Authorization": "Bearer abc.def", "X-Other": "x"}, allowed
+            ),
+            {"Authorization": "Bearer abc.def"},
+        )
+        for value in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\x00",
+            "Bearer abc\x7f",
+            "Bearer é",
+            "",
+            "   ",
+            None,
+        ]:
+            self.assertIsNone(
+                build_outbound_headers({"Authorization": value}, allowed), repr(value)
+            )
+        self.assertIsNone(build_outbound_headers({}, allowed))
 
     @patch("utils.helper.socket.getaddrinfo")
     @patch("crapi.merchant.views.requests.get")

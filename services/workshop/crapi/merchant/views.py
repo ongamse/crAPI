@@ -27,7 +27,7 @@ from crapi.mechanic.serializers import (
 )
 from utils.jwt import jwt_auth_required
 from utils import messages
-from utils.helper import is_allowed_outbound_url
+from utils.helper import build_outbound_headers, is_allowed_outbound_url
 from rest_framework.pagination import LimitOffsetPagination
 from utils.logging import log_error
 from crapi_site import settings
@@ -39,6 +39,9 @@ logger = logging.getLogger()
 
 # Path of this application's own receive_report endpoint, as sent by the web client
 OWN_MECHANIC_API_PATH = "/workshop/api/mechanic/receive_report"
+
+# Only these headers are ever sent to the mechanic API
+OUTBOUND_HEADER_ALLOWLIST = ("Authorization",)
 
 
 class ContactMechanicView(APIView):
@@ -104,6 +107,24 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Outbound headers come from an explicit allowlist; the value is rejected
+        # (fail closed) if it holds CR/LF or other control characters.
+        outbound_headers = build_outbound_headers(
+            {"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+            OUTBOUND_HEADER_ALLOWLIST,
+        )
+        if outbound_headers is None:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -111,7 +132,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers=outbound_headers,
                     verify=False,
                     allow_redirects=False,
                 )
