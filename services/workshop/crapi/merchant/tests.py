@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -134,12 +134,25 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
-    def test_contact_mechanic(self):
+    @staticmethod
+    def _mock_mechanic_response():
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.side_effect = ValueError
+        mock_response.text = "<title>Google</title>"
+        return mock_response
+
+    @patch("utils.helper.socket.getaddrinfo")
+    @patch("crapi.merchant.views.requests.get")
+    @patch("crapi.merchant.views.settings.MECHANIC_API_ALLOWED_HOSTS", ["www.google.com"])
+    def test_contact_mechanic(self, mock_get, mock_getaddrinfo):
         """
         gives all correct field for contact mechanic
         should get a valid response from mechanic_api
         :return: None
         """
+        mock_getaddrinfo.return_value = [(2, 1, 6, "", ("142.250.0.1", 443))]
+        mock_get.return_value = self._mock_mechanic_response()
         res = self.client.post(
             "/workshop/api/merchant/contact_mechanic",
             self.contact_mechanic_request_body,
@@ -148,13 +161,93 @@ class MerchantTestCase(TestCase):
         )
         self.assertEqual(res.status_code, 200)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
+        self.assertFalse(mock_get.call_args.kwargs["allow_redirects"])
 
-    def test_repeat_missing_request(self):
+    @patch("utils.helper.socket.getaddrinfo")
+    @patch("crapi.merchant.views.requests.get")
+    def test_contact_mechanic_own_receive_report(self, mock_get, mock_getaddrinfo):
+        """
+        with no configured allowlist the app's own receive_report endpoint
+        (as sent by the web client) is still reachable
+        :return: None
+        """
+        mock_getaddrinfo.return_value = [(2, 1, 6, "", ("10.0.0.5", 80))]
+        mock_get.return_value = self._mock_mechanic_response()
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
+        )
+        res = self.client.post(
+            "/workshop/api/merchant/contact_mechanic",
+            self.contact_mechanic_request_body,
+            **self.user_auth_headers,
+            content_type="application/json"
+        )
+        self.assertEqual(res.status_code, 200)
+        mock_get.assert_called()
+
+    @patch("crapi.merchant.views.requests.get")
+    def test_contact_mechanic_ssrf_destinations_rejected(self, mock_get):
+        """
+        loopback, metadata, non allowlisted hosts and non http(s) schemes
+        must be rejected without any outbound request
+        :return: None
+        """
+        for url in [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://127.0.0.1:8000/",
+            "http://localhost/",
+            "http://[::1]/",
+            "http://0.0.0.0/",
+            "http://testserver/workshop/api/other",
+            "http://user@testserver/workshop/api/mechanic/receive_report",
+            "file:///etc/passwd",
+            "ftp://www.google.com/",
+            "https://www.google.com",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400, url)
+            self.assertEqual(res.json()["message"], messages.MECHANIC_API_NOT_ALLOWED)
+        mock_get.assert_not_called()
+
+    @patch("utils.helper.socket.getaddrinfo")
+    @patch("crapi.merchant.views.requests.get")
+    @patch("crapi.merchant.views.settings.MECHANIC_API_ALLOWED_HOSTS", ["internal.test"])
+    def test_contact_mechanic_allowlisted_host_resolving_to_metadata(
+        self, mock_get, mock_getaddrinfo
+    ):
+        """
+        an allowlisted host that resolves to a link-local/metadata address
+        must be rejected
+        :return: None
+        """
+        mock_getaddrinfo.return_value = [(2, 1, 6, "", ("169.254.169.254", 80))]
+        self.contact_mechanic_request_body["mechanic_api"] = "http://internal.test/"
+        res = self.client.post(
+            "/workshop/api/merchant/contact_mechanic",
+            self.contact_mechanic_request_body,
+            **self.user_auth_headers,
+            content_type="application/json"
+        )
+        self.assertEqual(res.status_code, 400)
+        mock_get.assert_not_called()
+
+    @patch("utils.helper.socket.getaddrinfo")
+    @patch("crapi.merchant.views.requests.get")
+    @patch("crapi.merchant.views.settings.MECHANIC_API_ALLOWED_HOSTS", ["www.google.com"])
+    def test_repeat_missing_request(self, mock_get, mock_getaddrinfo):
         """
         deletes repeat_request_if_failed field from contact_mechanic request body
         should get a bad request response
         :return: None
         """
+        mock_getaddrinfo.return_value = [(2, 1, 6, "", ("142.250.0.1", 443))]
+        mock_get.return_value = self._mock_mechanic_response()
         del self.contact_mechanic_request_body["repeat_request_if_failed"]
         res = self.client.post(
             "/workshop/api/merchant/contact_mechanic",
