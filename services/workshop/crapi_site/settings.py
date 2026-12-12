@@ -71,6 +71,12 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# TLS certificate validation for outbound HTTPS calls is always on. Set
+# OUTBOUND_CA_BUNDLE to the path of a PEM CA bundle to trust additional / private
+# CAs (e.g. the self-signed certs/server.crt); otherwise the default CA store
+# (and REQUESTS_CA_BUNDLE, if set) is used.
+OUTBOUND_TLS_VERIFY = os.environ.get("OUTBOUND_CA_BUNDLE", "").strip() or True
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"

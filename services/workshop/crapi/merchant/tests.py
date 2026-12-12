@@ -163,6 +163,7 @@ class MerchantTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
         self.assertFalse(mock_get.call_args.kwargs["allow_redirects"])
+        self.assertIsNot(mock_get.call_args.kwargs["verify"], False)
         self.assertEqual(
             mock_get.call_args.kwargs["headers"],
             {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
