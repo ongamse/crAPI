@@ -87,6 +87,16 @@ def is_allowed_mechanic_api(url, own_host):
     return any(_host_key(entry, scheme) == target for entry in candidates)
 
 
+def is_safe_header_value(value):
+    """
+    Reject header values containing CR, LF or other control characters
+    (prevents HTTP header injection / response splitting)
+    """
+    return isinstance(value, str) and not any(
+        ord(ch) < 0x20 and ch != "\t" or ord(ch) == 0x7F for ch in value
+    )
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -142,6 +152,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        auth_header = request.META.get("HTTP_AUTHORIZATION")
+        if auth_header is not None and not is_safe_header_value(auth_header):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                "invalid characters in Authorization header",
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -150,7 +173,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     allow_redirects=False,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": auth_header},
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
