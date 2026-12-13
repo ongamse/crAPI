@@ -223,7 +223,8 @@ def ping_identity_server():
         headers = {
             "Accept": "*/*",
         }
-        request = requests.get(identity_health_url, headers, verify=False)
+        # TLS verification stays on; private CAs are supported via REQUESTS_CA_BUNDLE
+        request = requests.get(identity_health_url, headers)
         if request.status_code == 200:
             return True
         else:
