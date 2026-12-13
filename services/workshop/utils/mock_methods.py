@@ -12,6 +12,7 @@
 # limitations under the License.
 
 import logging
+import secrets
 import jwt
 from functools import wraps
 from rest_framework import status
@@ -21,6 +22,11 @@ from crapi.user.models import User
 from faker import Faker
 
 Faker.seed(4321)
+
+# Throwaway credentials for unit tests, generated per process (never committed).
+TEST_MECHANIC_PASSWORD = secrets.token_urlsafe(12)
+TEST_USER_PASSWORD = secrets.token_urlsafe(12)
+TEST_ADMIN_PASSWORD = secrets.token_urlsafe(12)
 
 
 """
@@ -41,7 +47,7 @@ def get_sample_mechanic_data():
         "email": "mechraju@crapi.com",
         "mechanic_code": "TRAC_MEC_3",
         "number": "9123456708",
-        "password": "admin",
+        "password": TEST_MECHANIC_PASSWORD,
     }
 
 
@@ -54,7 +60,7 @@ def get_sample_user_data():
         "name": "TestUser",
         "email": "test@crapi.com",
         "number": "9123456708",
-        "password": "password",
+        "password": TEST_USER_PASSWORD,
     }
 
 
@@ -89,7 +95,7 @@ def get_sample_admin_user():
         "name": "Admin 1",
         "email": "admin1@crapi.com",
         "number": "9123456700",
-        "password": "password1",
+        "password": TEST_ADMIN_PASSWORD,
         "role": User.ROLE_CHOICES.ADMIN,
     }
 

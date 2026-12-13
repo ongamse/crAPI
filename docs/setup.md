@@ -3,6 +3,8 @@ Setup | crAPI
 
 > **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
 
+> **Note**: Credentials are no longer stored in git. Export `DB_PASSWORD`, `MONGO_DB_PASSWORD`, `JWT_SECRET`, `SECRET_KEY`, `API_GATEWAY_PASSWORD`, `API_PASSWORD` (the seeded admin account password the chatbot logs in with) and `MECHANIC_SEED_PASSWORD` before running docker compose (or the k8s `deploy.sh` scripts), or supply the matching values (`jwtSecret`, `apiGatewayPassword`, `postgresdb.config.postgresPassword`, `mongodb.config.mongoPassword`, `workshop.config.secretKey`, `workshop.config.mechanicSeedPassword`, `chatbot.config.apiPassword`) to `helm install`.
+
 ## Docker and docker compose
 
 You'll need to have Docker and docker-compose installed and running on your host system. Also, the version of docker-compose should be `1.27.0` or above. Check your docker-compose version using:
