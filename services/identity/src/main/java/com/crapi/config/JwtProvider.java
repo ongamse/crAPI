@@ -24,8 +24,6 @@ import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jwt.JWTParser;
-import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
 import io.jsonwebtoken.*;
 import java.io.ByteArrayInputStream;
@@ -122,8 +120,12 @@ public class JwtProvider {
    * @return username from JWT Token
    */
   public String getUserNameFromJwtToken(String token) throws ParseException {
-    // Parse without verifying token signature
-    return JWTParser.parse(token).getJWTClaimsSet().getSubject();
+    // Only trust claims of signed tokens whose signature verifies (fail closed)
+    SignedJWT signedJWT = SignedJWT.parse(token);
+    if (!validateJwtToken(token)) {
+      throw new ParseException("JWT signature verification failed", 0);
+    }
+    return signedJWT.getJWTClaimsSet().getSubject();
   }
 
   // Load RSA Public Key for JKU header if present
@@ -195,12 +197,8 @@ public class JwtProvider {
       }
 
     } catch (ParseException e) {
-      try {
-        PlainJWT jwt = PlainJWT.parse(authToken);
-        return true;
-      } catch (ParseException parseException) {
-        log.error("Could not parse JWT Token -> Message: %d", parseException);
-      }
+      // Unsigned (alg=none) or malformed tokens are never accepted (fail closed)
+      log.error("Could not parse signed JWT Token -> Message: %d", e);
     } catch (JOSEException e) {
       log.error("RSA JWK Extraction failed -> Message: %d", e);
     }
