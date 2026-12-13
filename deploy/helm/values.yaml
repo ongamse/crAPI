@@ -132,6 +132,8 @@ workshop:
     secretKey: ""
     mechanicSeedPassword: ""
     filesLimit: 1000
+    # Comma separated Host header allowlist; empty uses localhost + service name.
+    allowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:

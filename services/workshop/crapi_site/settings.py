@@ -61,7 +61,17 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated list of host names this server may be addressed as (Host
+# header allowlist, protects against DNS rebinding / Host header attacks).
+# Wildcards that match every host ("*") are ignored. The defaults cover local
+# access, the container health check and the compose service name used by the
+# web proxy; deployments with other names must set ALLOWED_HOSTS.
+DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]", "0.0.0.0", "crapi-workshop"]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+] or DEFAULT_ALLOWED_HOSTS
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 
