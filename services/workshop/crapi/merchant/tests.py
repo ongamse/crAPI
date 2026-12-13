@@ -24,7 +24,7 @@ from crapi.mechanic.models import ServiceRequest, Mechanic
 patch("utils.jwt.jwt_auth_required", mock_jwt_auth_required).start()
 
 import bcrypt
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.utils import timezone
 from utils import messages
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
@@ -134,12 +134,44 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
-    def test_contact_mechanic(self):
+    @patch("crapi.merchant.views.requests.get")
+    def test_disallowed_mechanic_api_hosts(self, mock_get):
+        """
+        mechanic_api pointing at hosts outside the allowlist (metadata
+        service, loopback on another port, non http schemes, credentials)
+        should be rejected without any outbound request
+        :return: None
+        """
+        for url in [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://127.0.0.1:5432/",
+            "http://localhost:9999/",
+            "file:///etc/passwd",
+            "ftp://www.google.com/",
+            "https://user:pass@www.google.com/",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400, url)
+            self.assertEqual(res.json()["message"], messages.MECHANIC_API_NOT_ALLOWED)
+        mock_get.assert_not_called()
+
+    @override_settings(MECHANIC_API_ALLOWED_HOSTS=["www.google.com"])
+    @patch("crapi.merchant.views.requests.get")
+    def test_contact_mechanic(self, mock_get):
         """
         gives all correct field for contact mechanic
         should get a valid response from mechanic_api
         :return: None
         """
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.side_effect = ValueError
+        mock_get.return_value.text = "<title>Google</title>"
         res = self.client.post(
             "/workshop/api/merchant/contact_mechanic",
             self.contact_mechanic_request_body,
@@ -149,12 +181,17 @@ class MerchantTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
 
-    def test_repeat_missing_request(self):
+    @override_settings(MECHANIC_API_ALLOWED_HOSTS=["www.google.com"])
+    @patch("crapi.merchant.views.requests.get")
+    def test_repeat_missing_request(self, mock_get):
         """
         deletes repeat_request_if_failed field from contact_mechanic request body
         should get a bad request response
         :return: None
         """
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.side_effect = ValueError
+        mock_get.return_value.text = "<title>Google</title>"
         del self.contact_mechanic_request_body["repeat_request_if_failed"]
         res = self.client.post(
             "/workshop/api/merchant/contact_mechanic",
