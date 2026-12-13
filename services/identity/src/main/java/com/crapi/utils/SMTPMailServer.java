@@ -43,7 +43,8 @@ public class SMTPMailServer {
     boolean useMailHog = false;
     try {
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = parseRecipients(sendMail);
+      String safeSubject = sanitizeHeaderValue(subject);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,8 +70,8 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
@@ -81,5 +82,42 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Strictly parse and validate recipient addresses. Rejects CR/LF and other control characters so
+   * attacker-controlled input cannot inject additional headers or recipients.
+   */
+  private static InternetAddress[] parseRecipients(String addresses) throws AddressException {
+    if (addresses == null || addresses.isBlank() || containsControlChars(addresses, false)) {
+      throw new AddressException("Invalid recipient address");
+    }
+    InternetAddress[] parsed = InternetAddress.parse(addresses, true);
+    if (parsed.length == 0) {
+      throw new AddressException("Invalid recipient address");
+    }
+    for (InternetAddress address : parsed) {
+      address.validate();
+    }
+    return parsed;
+  }
+
+  /** Reject header-bound values containing CR/LF or other control characters. */
+  private static String sanitizeHeaderValue(String value) throws AddressException {
+    if (value == null || containsControlChars(value, false)) {
+      throw new AddressException("Invalid mail header value");
+    }
+    return value;
+  }
+
+  private static boolean containsControlChars(String value, boolean allowWhitespace) {
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (Character.isISOControl(c)
+          && !(allowWhitespace && (c == '\t' || c == '\n' || c == '\r'))) {
+        return true;
+      }
+    }
+    return false;
   }
 }

@@ -61,11 +61,29 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated list of host names this server may be addressed as (Host
+# header allowlist, protects against DNS rebinding / Host header attacks).
+# Wildcards that match every host ("*") are ignored. The defaults cover local
+# access, the container health check and the compose service name used by the
+# web proxy; deployments with other names must set ALLOWED_HOSTS.
+DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]", "0.0.0.0", "crapi-workshop"]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+] or DEFAULT_ALLOWED_HOSTS
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+
+# Comma separated "host" or "host:port" entries that the contact mechanic
+# feature may call out to, in addition to this server's own host.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +117,14 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Comma separated list of exact origins (scheme://host[:port]) allowed to make
+# cross-origin requests. Empty (default) means same-origin only.
+CORS_ORIGIN_ALLOW_ALL = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
