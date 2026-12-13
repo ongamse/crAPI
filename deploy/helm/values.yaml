@@ -60,6 +60,9 @@ identity:
   jwtKeySecret:
     name: jwt-key-secret
     file: keys/jwks.json
+    # Full JWKS JSON (RSA key with private components, alg RS256). Supply at
+    # install time, e.g. --set-file identity.jwtKeySecret.jwksJson=./jwks.json
+    jwksJson: ""
     labels:
       app: crapi-identity
   config:

@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: The JWT signing key is no longer stored in git. Generate your own RS256 RSA key as a JWKS document (a single key containing the private components) and supply it by adding a *jwks.json* file in the *keys* folder of each deployment folder such as `/deploy/docker/keys`, or by exporting the base64 encoded document as `JWKS` (docker compose). For helm, pass it with `--set-file identity.jwtKeySecret.jwksJson=./jwks.json`. The identity service refuses to start without a key.
 
 > **Note**: Credentials are no longer stored in git. Export `DB_PASSWORD`, `MONGO_DB_PASSWORD`, `JWT_SECRET`, `SECRET_KEY`, `API_GATEWAY_PASSWORD`, `API_PASSWORD` (the seeded admin account password the chatbot logs in with) and `MECHANIC_SEED_PASSWORD` before running docker compose (or the k8s `deploy.sh` scripts), or supply the matching values (`jwtSecret`, `apiGatewayPassword`, `postgresdb.config.postgresPassword`, `mongodb.config.mongoPassword`, `workshop.config.secretKey`, `workshop.config.mechanicSeedPassword`, `chatbot.config.apiPassword`) to `helm install`.
 

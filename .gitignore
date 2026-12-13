@@ -9,3 +9,5 @@ docker-compose.local.yml
 # TLS private keys are never committed; generate with services/gencert.sh or mount via TLS_KEY
 services/**/server.key
 services/**/private.key
+# JWT signing keys (JWKS with private components) are never committed
+jwks.json
