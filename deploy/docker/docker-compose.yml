@@ -21,6 +21,7 @@ services:
       - ./keys:/app/keys
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
       - DB_NAME=crapi
       - DB_USER=admin
       - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD}
@@ -114,6 +115,7 @@ services:
     #  - "${LISTEN_IP:-127.0.0.1}:8000:8000"
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
       - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
       - DB_NAME=crapi
       - DB_USER=admin

@@ -7,6 +7,7 @@ metadata:
     {{- toYaml .Values.workshop.config.labels | nindent 4 }}
 data:
     LOG_LEVEL: {{ .Values.logLevel | upper }}
+    CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | default "" | quote }}
     IDENTITY_SERVICE: {{ .Values.identity.service.name }}:{{ .Values.identity.port }}
     DB_HOST: {{ .Values.postgresdb.service.name }}
     DB_USER: {{ .Values.postgresdb.config.postgresUser }}
