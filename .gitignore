@@ -6,3 +6,6 @@ deploy/vagrant/.vagrant
 services/chatbot/db
 services/certs/
 docker-compose.local.yml
+# TLS private keys are never committed; generate with services/gencert.sh or mount via TLS_KEY
+services/**/server.key
+services/**/private.key
