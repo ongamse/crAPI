@@ -68,6 +68,8 @@ identity:
     postgresDbDriver: postgresql
     appName: "crapi-identity"
     mailhogDomain: "example.com"
+    # Comma separated list of web origins allowed by CORS (e.g. "https://crapi.example.com")
+    corsAllowedOrigins: "http://localhost:8888,https://localhost:8443,http://localhost:30080,https://localhost:30443"
     smtpHost: "smtp.example.com"
     smtpPort: 587
     smtpEmail: "user@example.com"
