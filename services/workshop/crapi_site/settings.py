@@ -79,6 +79,10 @@ MECHANIC_API_ALLOWED_HOSTS = [
     for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+# TLS certificate verification for outbound HTTPS requests. Verification is
+# always on; operators using a private/self-signed CA supply its PEM bundle
+# path through the TLS_CA_BUNDLE environment variable.
+OUTBOUND_TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 

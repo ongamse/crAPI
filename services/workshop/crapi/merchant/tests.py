@@ -183,6 +183,7 @@ class MerchantTestCase(TestCase):
             mock_get.call_args[0][0],
             "http://localhost:8888/workshop/api/mechanic/receive_report",
         )
+        self.assertIsNot(mock_get.call_args[1]["verify"], False)
 
     @patch("crapi.merchant.views.requests.get")
     def test_contact_mechanic_forwards_valid_authorization(self, mock_get):
