@@ -22,6 +22,11 @@ spec:
             - configMapRef:
                 name: crapi-chatbot-configmap
         env:
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-postgres-credentials
+                key: DB_PASSWORD
           - name: MONGO_DB_PASSWORD
             valueFrom:
               secretKeyRef:

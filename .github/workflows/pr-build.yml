@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PLATFORMS: "linux/amd64,linux/arm64"
+      # CI-only throw-away credentials, generated per run in the "Generate CI credentials" step
     permissions:
       pull-requests: write # Required to post comments
       contents: read
@@ -164,7 +165,18 @@ jobs:
         continue-on-error: true
         run:  docker compose -f deploy/docker/docker-compose.yml down --volumes --remove-orphans
 
+      - name: Generate CI credentials
+        run: |
+             for v in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD MECHANIC_SEED_PASSWORD; do
+               val="$(openssl rand -hex 16)"
+               echo "::add-mask::$val"
+               echo "$v=$val" >> "$GITHUB_ENV"
+             done
+
       - name: Run crAPI using built images
+        env:
+          # Password of the identity seeded admin user (see services/identity TestUsers), used by the chatbot
+          API_PASSWORD: ${{ secrets.CRAPI_SEED_ADMIN_PASSWORD }}
         run: |
              cd deploy/docker
              VERSION=${{ env.TAG_NAME }} docker compose -f docker-compose.yml --compatibility up -d
@@ -178,7 +190,7 @@ jobs:
         run: npm install -g newman
 
       - name: Run Postman Collection
-        run: newman run "./postman_collections/crAPI.postman_collection.json" -e ./postman_collections/crAPI.postman_environment.json --verbose
+        run: newman run "./postman_collections/crAPI.postman_collection.json" -e ./postman_collections/crAPI.postman_environment.json --env-var "mechanic_password=$MECHANIC_SEED_PASSWORD" --verbose
 
       - name: Dump docker logs on failure
         if: failure()
@@ -215,6 +227,14 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+
+      - name: Generate CI credentials
+        run: |
+          for v in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD; do
+            val="$(openssl rand -hex 16)"
+            echo "::add-mask::$val"
+            echo "$v=$val" >> "$GITHUB_ENV"
+          done
 
       - name: Start the database
         run: docker compose -f services/docker-database.yml up -d

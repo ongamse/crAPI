@@ -34,6 +34,33 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-workshop-configmap
+        env:
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-postgres-credentials
+                key: DB_PASSWORD
+          - name: MONGO_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-mongodb-credentials
+                key: MONGO_DB_PASSWORD
+          - name: SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: crapi-workshop-secrets
+                key: SECRET_KEY
+          - name: API_GATEWAY_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-gateway-credentials
+                key: API_GATEWAY_PASSWORD
+          - name: MECHANIC_SEED_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-workshop-secrets
+                key: MECHANIC_SEED_PASSWORD
+                optional: true
         resources:
           limits:
             cpu: "256m"

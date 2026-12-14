@@ -5,6 +5,11 @@ kubectl create namespace crapi
 
 kubectl create -n secret generic jwt-key-secret --from-file=../keys
 kubectl create -n crapi secret generic crapi-mongodb-credentials --from-literal=MONGO_DB_PASSWORD="${MONGO_DB_PASSWORD:?set MONGO_DB_PASSWORD}"
+kubectl create -n crapi secret generic crapi-postgres-credentials --from-literal=DB_PASSWORD="${DB_PASSWORD:?set DB_PASSWORD}"
+kubectl create -n crapi secret generic crapi-gateway-credentials --from-literal=API_GATEWAY_PASSWORD="${API_GATEWAY_PASSWORD:?set API_GATEWAY_PASSWORD}"
+kubectl create -n crapi secret generic crapi-workshop-secrets \
+  --from-literal=SECRET_KEY="${SECRET_KEY:?set SECRET_KEY}" \
+  --from-literal=MECHANIC_SEED_PASSWORD="${MECHANIC_SEED_PASSWORD:-}"
 kubectl apply -n crapi -f ./rbac
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres

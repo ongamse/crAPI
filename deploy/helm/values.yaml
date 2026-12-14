@@ -2,12 +2,12 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
+# Supply at install time, e.g. --set apiGatewayPassword=... (no default is committed)
 apiGatewayPassword:
 tlsEnabled: false
 jwtExpiration: 604800000
@@ -74,8 +74,9 @@ identity:
     smtpStartTLS: true
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
-    keyStorePassword: passw0rd
-    keyPassword: passw0rd
+    # needed only when tlsEnabled=true: --set identity.config.keyStorePassword=... --set identity.config.keyPassword=...
+    keyStorePassword:
+    keyPassword:
     keyAlias: identity
   deploymentLabels:
     app: crapi-identity
@@ -155,7 +156,8 @@ chatbot:
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
-    apiPassword: Admin!123
+    # supply at install time: --set chatbot.config.apiPassword=...
+    apiPassword:
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
     # type: "manual"
@@ -233,9 +235,9 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    # supply at install time: --set mongodb.config.mongoPassword=...
+    mongoPassword:
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +280,8 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
+    # supply at install time: --set postgresdb.config.postgresPassword=...
+    postgresPassword:
     postgresDbName: crapi
   storage:
     # type: "manual"
