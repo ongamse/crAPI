@@ -61,7 +61,22 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (protects against DNS rebinding / Host header attacks).
+# Defaults cover local access, the container health check (0.0.0.0) and the
+# service names the web proxy uses to reach the workshop service. Extend
+# through the comma separated ALLOWED_HOSTS environment variable.
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    "workshop",
+] + [
+    host.strip().lower()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 # Destinations the contact mechanic feature is allowed to call. Entries are

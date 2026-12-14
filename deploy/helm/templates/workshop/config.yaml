@@ -20,6 +20,7 @@ data:
     MONGO_DB_PASSWORD: {{ required "mongodb.config.mongoPassword must be set at install time" .Values.mongodb.config.mongoPassword | quote }}
     MONGO_DB_NAME: {{ .Values.mongodb.config.mongoDbName }}
     SERVER_PORT: {{ .Values.workshop.port | quote }}
+    ALLOWED_HOSTS: {{ .Values.workshop.service.name | quote }}
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     API_GATEWAY_PASSWORD: {{ required "apiGatewayPassword must be set at install time" .Values.apiGatewayPassword | quote }}
