@@ -31,6 +31,11 @@ spec:
           args:
             - "service"
             - "crapi-identity"
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: crapi-tls-key
+            optional: true
       containers:
       - name: crapi-community
         image: crapi/crapi-community:latest
@@ -40,6 +45,23 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-community-configmap
+        env:
+          - name: TLS_KEY
+            value: /run/tls/server.key
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-postgres-credentials
+                key: DB_PASSWORD
+          - name: MONGO_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-mongodb-credentials
+                key: MONGO_DB_PASSWORD
+        volumeMounts:
+          - name: tls-key
+            mountPath: /run/tls
+            readOnly: true
         resources:
           limits:
             cpu: "500m"

@@ -1,7 +1,9 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: The identity service JWT signing key (a private JWKS) is not committed to the repository and must be supplied at run time. Generate one with `python3 services/gen_jwks.py > jwks.json`, then pass it with `JWKS_FILE=/path/to/jwks.json` for docker compose (set it in `deploy/docker/.env` or the environment) and for Kubernetes (`JWKS_FILE=/path/to/jwks.json ./deploy.sh`, stored in the `jwt-key-secret` Secret), or `--set-file identity.jwtKeySecret.jwks=/path/to/jwks.json` for Helm. Keep the file private; the public key is served at `/.well-known/jwks.json`.
+
+> **Note**: TLS private keys are not committed to the repository. To enable TLS (`TLS_ENABLED=true`), generate a key pair with `services/gencert.sh <hostname>` and supply the private key at run time: `TLS_KEY_FILE=/path/to/server.key` for docker compose, `TLS_KEY_FILE=/path/to/server.key ./deploy.sh` for Kubernetes (stored in the `crapi-tls-key` Secret), or an existing Secret named by `tlsKeySecret` for Helm. TLS stays disabled by default and needs no key.
 
 ## Docker and docker compose
 
@@ -175,13 +177,13 @@ You can change the smtp configuration if required however all emails with domain
     ```
     cd deploy/helm
 
-    helm install --namespace crapi crapi . --values values-pv.yaml
+    helm install --namespace crapi crapi . --values values-pv.yaml --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
     ```
     Otherwise install the helm chart normally. 
     ```
     cd deploy/helm
 
-    helm install --namespace crapi crapi . --values values.yaml
+    helm install --namespace crapi crapi . --values values.yaml --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
     ```
 
 3. If using minikube, create a tunnel to initialize the LoadBalancers

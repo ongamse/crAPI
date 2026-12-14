@@ -61,11 +61,45 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (protects against DNS rebinding / Host header attacks).
+# Defaults cover local access, the container health check (0.0.0.0) and the
+# service names the web proxy uses to reach the workshop service. Extend
+# through the comma separated ALLOWED_HOSTS environment variable.
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    "workshop",
+] + [
+    host.strip().lower()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+# Destinations the contact mechanic feature is allowed to call. Entries are
+# "host" (default port of the scheme only) or "host:port". Extend through the
+# comma separated MECHANIC_API_ALLOWED_HOSTS environment variable.
+MECHANIC_API_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "localhost:8888",
+    "127.0.0.1:8888",
+    "localhost:8443",
+    "127.0.0.1:8443",
+] + [
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+# TLS certificate verification for outbound HTTPS requests. Verification is
+# always on; operators using a private/self-signed CA supply its PEM bundle
+# path through the TLS_CA_BUNDLE environment variable.
+OUTBOUND_TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 

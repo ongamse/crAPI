@@ -16,6 +16,8 @@
 Configuration for crapi application
 """
 import django
+import os
+import secrets
 import sys
 from django.apps import AppConfig
 import bcrypt
@@ -26,6 +28,10 @@ import logging
 import traceback
 
 logger = logging.getLogger()
+
+# Seeded mechanic password comes from the environment. When unset a random
+# password is generated so no credential is committed to the repository.
+MECHANIC_SEED_PASSWORD = os.environ.get("MECHANIC_SEED_PASSWORD") or secrets.token_urlsafe(24)
 
 
 def create_products():
@@ -57,14 +63,14 @@ def create_mechanics():
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": MECHANIC_SEED_PASSWORD,
             "mechanic_code": "TRAC_JHN",
         },
         {
             "name": "James",
             "email": "james@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": MECHANIC_SEED_PASSWORD,
             "mechanic_code": "TRAC_JME",
         },
     ]

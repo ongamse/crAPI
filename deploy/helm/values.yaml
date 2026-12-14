@@ -2,14 +2,17 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
+# Supply at install time, e.g. --set apiGatewayPassword=... (no default is committed)
 apiGatewayPassword:
 tlsEnabled: false
+# Name of an existing Secret holding the TLS private key as key `server.key`, created by the operator
+# (kubectl create secret generic crapi-tls-key --from-file=server.key=...). Required only when tlsEnabled=true.
+tlsKeySecret: crapi-tls-key
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -55,7 +58,9 @@ identity:
       app: crapi-identity
   jwtKeySecret:
     name: jwt-key-secret
-    file: keys/jwks.json
+    # Supply the private JWKS at install time: --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
+    # (generate with services/gen_jwks.py; no default key is committed)
+    jwks:
     labels:
       app: crapi-identity
   config:
@@ -65,6 +70,8 @@ identity:
     postgresDbDriver: postgresql
     appName: "crapi-identity"
     mailhogDomain: "example.com"
+    # Comma separated list of web origins allowed by CORS (e.g. "https://crapi.example.com")
+    corsAllowedOrigins: "http://localhost:8888,https://localhost:8443,http://localhost:30080,https://localhost:30443"
     smtpHost: "smtp.example.com"
     smtpPort: 587
     smtpEmail: "user@example.com"
@@ -74,8 +81,9 @@ identity:
     smtpStartTLS: true
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
-    keyStorePassword: passw0rd
-    keyPassword: passw0rd
+    # needed only when tlsEnabled=true: --set identity.config.keyStorePassword=... --set identity.config.keyPassword=...
+    keyStorePassword:
+    keyPassword:
     keyAlias: identity
   deploymentLabels:
     app: crapi-identity
@@ -155,7 +163,8 @@ chatbot:
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
-    apiPassword: Admin!123
+    # supply at install time: --set chatbot.config.apiPassword=...
+    apiPassword:
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
     # type: "manual"
@@ -233,9 +242,9 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
+    # supply at install time: --set mongodb.config.mongoPassword=...
+    mongoPassword:
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +287,8 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
+    # supply at install time: --set postgresdb.config.postgresPassword=...
+    postgresPassword:
     postgresDbName: crapi
   storage:
     # type: "manual"

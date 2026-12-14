@@ -12,6 +12,11 @@ spec:
       labels:
         app: crapi-web
     spec:
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: crapi-tls-key
+            optional: true
       containers:
       - name: crapi-web
         image: crapi/crapi-web:latest
@@ -23,6 +28,13 @@ spec:
             cpu: "500m"
           requests:
             cpu: 256m
+        env:
+          - name: TLS_KEY
+            value: /run/tls/server.key
         envFrom:
           - configMapRef:
               name: crapi-web-configmap
+        volumeMounts:
+          - name: tls-key
+            mountPath: /run/tls
+            readOnly: true

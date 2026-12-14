@@ -25,6 +25,11 @@ spec:
           args:
             - "service"
             - "crapi-community"
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: crapi-tls-key
+            optional: true
       containers:
       - name: crapi-workshop
         image: crapi/crapi-workshop:latest
@@ -34,6 +39,39 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-workshop-configmap
+        env:
+          - name: TLS_KEY
+            value: /run/tls/server.key
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-postgres-credentials
+                key: DB_PASSWORD
+          - name: MONGO_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-mongodb-credentials
+                key: MONGO_DB_PASSWORD
+          - name: SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: crapi-workshop-secrets
+                key: SECRET_KEY
+          - name: API_GATEWAY_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-gateway-credentials
+                key: API_GATEWAY_PASSWORD
+          - name: MECHANIC_SEED_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-workshop-secrets
+                key: MECHANIC_SEED_PASSWORD
+                optional: true
+        volumeMounts:
+          - name: tls-key
+            mountPath: /run/tls
+            readOnly: true
         resources:
           limits:
             cpu: "256m"

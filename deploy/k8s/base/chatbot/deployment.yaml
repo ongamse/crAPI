@@ -12,6 +12,11 @@ spec:
       labels:
         app: crapi-chatbot
     spec:
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: crapi-tls-key
+            optional: true
       containers:
       - name: crapi-chatbot
         image: crapi/crapi-chatbot:latest
@@ -21,6 +26,23 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-chatbot-configmap
+        env:
+          - name: TLS_KEY
+            value: /run/tls/server.key
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-postgres-credentials
+                key: DB_PASSWORD
+          - name: MONGO_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: crapi-mongodb-credentials
+                key: MONGO_DB_PASSWORD
+        volumeMounts:
+          - name: tls-key
+            mountPath: /run/tls
+            readOnly: true
         resources:
           limits:
             cpu: "500m"
