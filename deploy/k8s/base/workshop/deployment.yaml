@@ -25,6 +25,11 @@ spec:
           args:
             - "service"
             - "crapi-community"
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: crapi-tls-key
+            optional: true
       containers:
       - name: crapi-workshop
         image: crapi/crapi-workshop:latest
@@ -35,6 +40,8 @@ spec:
             - configMapRef:
                 name: crapi-workshop-configmap
         env:
+          - name: TLS_KEY
+            value: /run/tls/server.key
           - name: DB_PASSWORD
             valueFrom:
               secretKeyRef:
@@ -61,6 +68,10 @@ spec:
                 name: crapi-workshop-secrets
                 key: MECHANIC_SEED_PASSWORD
                 optional: true
+        volumeMounts:
+          - name: tls-key
+            mountPath: /run/tls
+            readOnly: true
         resources:
           limits:
             cpu: "256m"

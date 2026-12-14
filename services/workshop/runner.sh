@@ -46,6 +46,12 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
+  # The private key is not shipped in the image; the operator must supply it
+  # (mounted file / Kubernetes Secret) and point TLS_KEY at it.
+  if [ ! -s "$TLS_KEY" ]; then
+    echo "TLS is ENABLED but no private key was supplied at TLS_KEY=$TLS_KEY. Exiting."
+    exit 1
+  fi
   # python3 manage.py runserver_plus --cert-file $TLS_CERTIFICATE --key-file $TLS_KEY --noreload 0.0.0.0:${SERVER_PORT}
   gunicorn --workers=1 --threads=20  --timeout 60 --bind 0.0.0.0:${SERVER_PORT} --certfile $TLS_CERTIFICATE --keyfile $TLS_KEY --log-level=debug crapi_site.wsgi
 else

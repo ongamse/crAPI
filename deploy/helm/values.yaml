@@ -10,6 +10,9 @@ apiGatewayServiceInstall: true
 # Supply at install time, e.g. --set apiGatewayPassword=... (no default is committed)
 apiGatewayPassword:
 tlsEnabled: false
+# Name of an existing Secret holding the TLS private key as key `server.key`, created by the operator
+# (kubectl create secret generic crapi-tls-key --from-file=server.key=...). Required only when tlsEnabled=true.
+tlsKeySecret: crapi-tls-key
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO

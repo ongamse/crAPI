@@ -81,6 +81,11 @@ func (server *Server) Run(addr string) {
 		if !is_key || key == "" {
 			key = "certs/server.key"
 		}
+		// The private key is not shipped in the image; the operator supplies it
+		// (mounted file / Kubernetes Secret) via TLS_KEY.
+		if info, err := os.Stat(key); err != nil || info.Size() == 0 {
+			log.Fatalf("TLS is enabled but no private key was supplied at TLS_KEY=%s", key)
+		}
 		log.Println(srv.ListenAndServeTLS(certificate, key))
 	} else {
 		log.Println(srv.ListenAndServe())

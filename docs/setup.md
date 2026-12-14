@@ -3,6 +3,8 @@ Setup | crAPI
 
 > **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
 
+> **Note**: TLS private keys are not committed to the repository. To enable TLS (`TLS_ENABLED=true`), generate a key pair with `services/gencert.sh <hostname>` and supply the private key at run time: `TLS_KEY_FILE=/path/to/server.key` for docker compose, `TLS_KEY_FILE=/path/to/server.key ./deploy.sh` for Kubernetes (stored in the `crapi-tls-key` Secret), or an existing Secret named by `tlsKeySecret` for Helm. TLS stays disabled by default and needs no key.
+
 ## Docker and docker compose
 
 You'll need to have Docker and docker-compose installed and running on your host system. Also, the version of docker-compose should be `1.27.0` or above. Check your docker-compose version using:

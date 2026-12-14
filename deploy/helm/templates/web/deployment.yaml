@@ -18,6 +18,11 @@ spec:
         release: {{ .Release.Name }}
         {{- toYaml .Values.web.podLabels | nindent 8 }}
     spec:
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ .Values.tlsKeySecret }}
+            optional: true
       containers:
         - name: {{ .Values.web.name }}
           image: {{ .Values.web.image }}:{{ .Chart.AppVersion }}
@@ -29,6 +34,13 @@ spec:
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
           {{- end }}
+          env:
+            - name: TLS_KEY
+              value: /run/tls/server.key
+          volumeMounts:
+            - name: tls-key
+              mountPath: /run/tls
+              readOnly: true
           envFrom:
             - configMapRef:
                 name: {{ .Values.web.config.name }}

@@ -10,6 +10,11 @@ kubectl create -n crapi secret generic crapi-gateway-credentials --from-literal=
 kubectl create -n crapi secret generic crapi-workshop-secrets \
   --from-literal=SECRET_KEY="${SECRET_KEY:?set SECRET_KEY}" \
   --from-literal=MECHANIC_SEED_PASSWORD="${MECHANIC_SEED_PASSWORD:-}"
+# Optional TLS private key (never committed). Needed only when TLS_ENABLED=true in the configmaps:
+#   TLS_KEY_FILE=/path/to/server.key ./deploy.sh   (see services/gencert.sh)
+if [ -n "${TLS_KEY_FILE:-}" ]; then
+  kubectl create -n crapi secret generic crapi-tls-key --from-file=server.key="${TLS_KEY_FILE}"
+fi
 kubectl apply -n crapi -f ./rbac
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres
