@@ -4,6 +4,7 @@ kubectl create namespace crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
 kubectl create -n secret generic jwt-key-secret --from-file=../keys
+kubectl create -n crapi secret generic crapi-mongodb-credentials --from-literal=MONGO_DB_PASSWORD="${MONGO_DB_PASSWORD:?set MONGO_DB_PASSWORD}"
 kubectl apply -n crapi -f ./rbac
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres
