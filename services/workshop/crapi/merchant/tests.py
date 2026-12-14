@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -28,6 +28,7 @@ from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
+from crapi.merchant.views import get_safe_authorization_header
 
 
 class MerchantTestCase(TestCase):
@@ -181,6 +182,51 @@ class MerchantTestCase(TestCase):
         self.assertEqual(
             mock_get.call_args[0][0],
             "http://localhost:8888/workshop/api/mechanic/receive_report",
+        )
+
+    @patch("crapi.merchant.views.requests.get")
+    def test_contact_mechanic_forwards_valid_authorization(self, mock_get):
+        """
+        a well formed bearer token is forwarded to the mechanic_api
+        :return: None
+        """
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {"message": "ok"}
+        res = self.client.post(
+            "/workshop/api/merchant/contact_mechanic",
+            self.contact_mechanic_request_body,
+            **self.user_auth_headers,
+            content_type="application/json"
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            mock_get.call_args[1]["headers"]["Authorization"],
+            self.user_auth_headers["HTTP_AUTHORIZATION"],
+        )
+
+    def test_get_safe_authorization_header(self):
+        """
+        authorization values with CR/LF, control characters or whitespace
+        must not be accepted for forwarding in an outbound header
+        :return: None
+        """
+        request = MagicMock()
+        for value in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc def",
+            "Bearer abc\x00",
+            "Bearer ",
+            "Basic abc",
+            "",
+            None,
+        ]:
+            request.META = {"HTTP_AUTHORIZATION": value}
+            self.assertIsNone(get_safe_authorization_header(request), repr(value))
+        request.META = {"HTTP_AUTHORIZATION": "Bearer eyJhbGciOi.eyJzdWIi.c2ln-_x"}
+        self.assertEqual(
+            get_safe_authorization_header(request),
+            "Bearer eyJhbGciOi.eyJzdWIi.c2ln-_x",
         )
 
     @patch("crapi.merchant.views.requests.get")
