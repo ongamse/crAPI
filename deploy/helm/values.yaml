@@ -58,7 +58,9 @@ identity:
       app: crapi-identity
   jwtKeySecret:
     name: jwt-key-secret
-    file: keys/jwks.json
+    # Supply the private JWKS at install time: --set-file identity.jwtKeySecret.jwks=/path/to/jwks.json
+    # (generate with services/gen_jwks.py; no default key is committed)
+    jwks:
     labels:
       app: crapi-identity
   config:

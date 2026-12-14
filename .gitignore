@@ -12,4 +12,7 @@ services/gateway-service/server.key
 services/web/certs/server.key
 services/identity/src/main/resources/certs/server.key
 services/chatbot/certs/server.key
+# JWT signing keys (private JWKS) are supplied at deploy/run time, never committed
+jwks.json
+deploy/*/keys/
 docker-compose.local.yml

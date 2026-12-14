@@ -18,7 +18,7 @@ services:
     # ports:
     #  - "${LISTEN_IP:-127.0.0.1}:8080:8080"
     volumes:
-      - ./keys:/app/keys
+      - ${JWKS_FILE:?set JWKS_FILE to a private jwks.json (see services/gen_jwks.py)}:/app/keys/jwks.json:ro
     environment:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DB_NAME=crapi

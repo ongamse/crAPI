@@ -172,6 +172,9 @@ jobs:
                echo "::add-mask::$val"
                echo "$v=$val" >> "$GITHUB_ENV"
              done
+             # Identity JWT signing key: generated per run, never committed
+             python3 services/gen_jwks.py > "$RUNNER_TEMP/jwks.json"
+             echo "JWKS_FILE=$RUNNER_TEMP/jwks.json" >> "$GITHUB_ENV"
 
       - name: Run crAPI using built images
         env:

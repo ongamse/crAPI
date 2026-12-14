@@ -16,7 +16,8 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
-kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+# Private JWKS for the identity service (never committed): JWKS_FILE=/path/to/jwks.json ./deploy.sh (see services/gen_jwks.py)
+kubectl create -n crapi secret generic jwt-key-secret --from-file=jwks.json="${JWKS_FILE:?set JWKS_FILE to a private jwks.json}"
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
 kubectl apply -n crapi -f ../base/postgres
