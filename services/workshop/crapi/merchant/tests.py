@@ -183,6 +183,51 @@ class MerchantTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["response_from_mechanic_api"], {"id": 1})
 
+    def test_authorization_header_forwarded_is_sanitized(self):
+        """
+        only a bearer token made of header safe characters may be forwarded
+        :return: None
+        """
+        from crapi.merchant.views import build_authorization_header
+
+        self.assertEqual(
+            build_authorization_header("Bearer abc.def-ghi_jkl"),
+            "Bearer abc.def-ghi_jkl",
+        )
+        for value in [
+            None,
+            "",
+            "Basic abc",
+            "Bearer ",
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc def",
+        ]:
+            self.assertIsNone(build_authorization_header(value), value)
+
+    def test_contact_mechanic_forwards_validated_authorization(self):
+        """
+        the outgoing request carries the validated bearer token
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
+        )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(
+                mock_get.call_args.kwargs["headers"],
+                {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+            )
+
     def test_repeat_missing_request(self):
         """
         deletes repeat_request_if_failed field from contact_mechanic request body
