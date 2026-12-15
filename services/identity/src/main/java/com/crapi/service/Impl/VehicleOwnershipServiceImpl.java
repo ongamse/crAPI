@@ -19,19 +19,24 @@ import com.crapi.repository.*;
 import com.crapi.service.UserService;
 import com.crapi.service.VehicleOwnershipService;
 import com.crapi.utils.SMTPMailServer;
-import java.security.KeyManagementException;
-import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
 import java.util.*;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.classic.HttpClient;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
-import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
-import org.apache.http.conn.ssl.TrustAllStrategy;
-import org.apache.http.conn.ssl.TrustStrategy;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -64,16 +69,55 @@ public class VehicleOwnershipServiceImpl implements VehicleOwnershipService {
   @Value("${api.gateway.password}")
   private String apiGatewayPassword;
 
-  public RestTemplate restTemplate()
-      throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {
+  @Value("${tls.ca.bundle:}")
+  private String tlsCaBundle;
+
+  /**
+   * Builds an SSLContext that trusts the PEM certificates in the configured CA bundle
+   * (TLS_CA_BUNDLE), e.g. a private or self-signed CA. Returns null when no bundle is configured,
+   * so that the default JVM trust store is used. Certificate chain and hostname validation always
+   * stay enabled.
+   */
+  private SSLContext customTrustSslContext() throws GeneralSecurityException, IOException {
+    if (tlsCaBundle == null || tlsCaBundle.isBlank()) {
+      return null;
+    }
+    KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+    trustStore.load(null, null);
+    try (InputStream in = Files.newInputStream(Paths.get(tlsCaBundle))) {
+      int index = 0;
+      Collection<? extends Certificate> certificates =
+          CertificateFactory.getInstance("X.509").generateCertificates(in);
+      for (Certificate certificate : certificates) {
+        trustStore.setCertificateEntry("ca-" + index++, certificate);
+      }
+      if (index == 0) {
+        throw new GeneralSecurityException("No certificates found in TLS CA bundle");
+      }
+    }
+    TrustManagerFactory trustManagerFactory =
+        TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    trustManagerFactory.init(trustStore);
+    SSLContext sslContext = SSLContext.getInstance("TLS");
+    sslContext.init(null, trustManagerFactory.getTrustManagers(), null);
+    return sslContext;
+  }
+
+  public RestTemplate restTemplate() throws GeneralSecurityException, IOException {
     RestTemplateBuilder builder = new RestTemplateBuilder();
-    TrustStrategy allTrustStrategy = new TrustAllStrategy();
-    SSLContext sslContext =
-        org.apache.http.ssl.SSLContexts.custom().loadTrustMaterial(null, allTrustStrategy).build();
-    SSLConnectionSocketFactory csf =
-        new SSLConnectionSocketFactory(sslContext, NoopHostnameVerifier.INSTANCE);
+    SSLConnectionSocketFactoryBuilder socketFactoryBuilder =
+        SSLConnectionSocketFactoryBuilder.create();
+    SSLContext sslContext = customTrustSslContext();
+    if (sslContext != null) {
+      socketFactoryBuilder.setSslContext(sslContext);
+    }
+    // default hostname verification of the socket factory stays enabled
+    PoolingHttpClientConnectionManager connectionManager =
+        PoolingHttpClientConnectionManagerBuilder.create()
+            .setSSLSocketFactory(socketFactoryBuilder.build())
+            .build();
     CloseableHttpClient httpClient =
-        HttpClients.custom().setSSLSocketFactory(csf).setSSLContext(sslContext).build();
+        HttpClients.custom().setConnectionManager(connectionManager).build();
     builder =
         builder.requestFactory(
             () -> new HttpComponentsClientHttpRequestFactory((HttpClient) httpClient));

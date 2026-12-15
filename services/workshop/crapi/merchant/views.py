@@ -16,6 +16,8 @@
 contains all the views related to Merchant
 """
 import logging
+import re
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +37,47 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+# bearer token made of header safe characters only (no whitespace / CR / LF);
+# covers jwt (base64url and dots) and the email style tokens used by the mock auth
+BEARER_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9._~+/@=-]+")
+
+
+def is_allowed_mechanic_api(url):
+    """
+    checks that the mechanic_api url uses http(s) and that its host is one of
+    the configured settings.MECHANIC_API_ALLOWED_HOSTS
+    :param url: url supplied by the user
+    :returns True if the url may be requested, False otherwise
+    """
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        parsed.port  # pylint: disable=pointless-statement  # raises on bad port
+    except (ValueError, AttributeError):
+        return False
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return False
+    if parsed.username or parsed.password:
+        return False
+    return hostname.lower() in settings.MECHANIC_API_ALLOWED_HOSTS
+
+
+def build_authorization_header(header_value):
+    """
+    rebuilds the Authorization header to be forwarded from a validated bearer
+    token, so that no attacker controlled characters (e.g. CR/LF) reach the
+    outgoing request headers
+    :param header_value: raw Authorization header of the incoming request
+    :returns "Bearer <token>" if the token has only header safe characters,
+        None otherwise
+    """
+    if not isinstance(header_value, str) or not header_value.startswith("Bearer "):
+        return None
+    token = header_value[len("Bearer ") :]
+    if not BEARER_TOKEN_PATTERN.fullmatch(token):
+        return None
+    return f"Bearer {token}"
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +122,38 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = request_data["mechanic_api"]
+        if not is_allowed_mechanic_api(request_url):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        authorization_header = build_authorization_header(
+            request.META.get("HTTP_AUTHORIZATION")
+        )
+        if authorization_header is None:
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers={"Authorization": authorization_header},
+                    verify=settings.TLS_CA_BUNDLE,
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

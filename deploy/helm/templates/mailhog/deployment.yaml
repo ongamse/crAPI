@@ -52,6 +52,14 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.mailhog.config.name }}
+          env:
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: mongo-password
+            - name: MH_MONGO_URI
+              value: admin:$(MONGO_DB_PASSWORD)@{{ .Values.mongodb.service.name }}:{{ .Values.mongodb.port }}
           {{- if .Values.mailhog.resources }}
           resources:
             {{- toYaml .Values.mailhog.resources | nindent 12 }}

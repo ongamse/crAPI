@@ -61,11 +61,38 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (prevents DNS rebinding / host header attacks).
+# Override with a comma separated ALLOWED_HOSTS environment variable.
+# The defaults cover local access and the compose / k8s / helm service names.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,[::1],crapi-workshop,crapi-web,.svc,.svc.cluster.local",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+
+# Hostnames the contact_mechanic feature is allowed to call out to.
+# Override with a comma separated MECHANIC_API_ALLOWED_HOSTS environment variable.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS",
+        "localhost,127.0.0.1,crapi-web,crapi-workshop",
+    ).split(",")
+    if host.strip()
+]
+
+# TLS verification of outbound HTTPS calls (identity, API gateway, mechanic api).
+# Certificates are always verified. Set TLS_CA_BUNDLE to the path of a PEM CA
+# bundle / certificate when the peers use a private or self-signed CA;
+# otherwise the system trust store is used.
+TLS_CA_BUNDLE = os.environ.get("TLS_CA_BUNDLE") or True
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +126,19 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Cross-origin access is limited to an explicit allowlist (never "*").
+# Override with a comma separated CORS_ALLOWED_ORIGINS environment variable.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://localhost:30080,https://localhost:30443",
+    ).split(",")
+    if origin.strip() and "*" not in origin
+]
+CORS_ALLOW_CREDENTIALS = False
 
 ROOT_URLCONF = "crapi_site.urls"
 
