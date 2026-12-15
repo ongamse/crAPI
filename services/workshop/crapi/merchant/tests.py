@@ -227,6 +227,8 @@ class MerchantTestCase(TestCase):
                 mock_get.call_args.kwargs["headers"],
                 {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
             )
+            # TLS certificate validation must stay enabled
+            self.assertIsNot(mock_get.call_args.kwargs["verify"], False)
 
     def test_repeat_missing_request(self):
         """
