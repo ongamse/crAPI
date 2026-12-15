@@ -29,6 +29,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.postgresdb.config.name }}
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: postgres-password
 
           volumeMounts:
             - mountPath: /var/lib/postgresql/data
