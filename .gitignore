@@ -10,3 +10,6 @@ docker-compose.local.yml
 services/*/certs/server.key
 services/gateway-service/server.key
 services/identity/src/main/resources/certs/server.key
+# JWT signing keys (JWKS with private components) are supplied at runtime; never commit them
+deploy/*/keys/jwks.json
+services/identity/jwks.json
