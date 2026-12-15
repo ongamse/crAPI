@@ -61,7 +61,17 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (prevents DNS rebinding / host header attacks).
+# Override with a comma separated ALLOWED_HOSTS environment variable.
+# The defaults cover local access and the compose / k8s / helm service names.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,[::1],crapi-workshop,crapi-web,.svc,.svc.cluster.local",
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 
