@@ -119,7 +119,7 @@ class MerchantTestCase(TestCase):
 
     def test_wrong_mechanic_api(self):
         """
-        changes mechanic_api to an invalid url
+        changes mechanic_api to a url whose host is not allowed
         should get an error message
         :return: None
         """
@@ -132,7 +132,35 @@ class MerchantTestCase(TestCase):
             **self.user_auth_headers,
             content_type="application/json"
         )
-        self.assertNotEqual(res.status_code, 200)
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_disallowed_mechanic_api_not_requested(self):
+        """
+        metadata / internal / non http(s) / credentialed urls must be rejected
+        without any outgoing request
+        :return: None
+        """
+        for url in [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://localhost.evil.com/",
+            "http://localhost@evil.com/",
+            "http://user:pass@localhost/",
+            "file:///etc/passwd",
+            "ftp://localhost/",
+            "localhost",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+                mock_get.assert_not_called()
+            self.assertEqual(res.status_code, 400, url)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
 
     def test_contact_mechanic(self):
         """
@@ -140,14 +168,20 @@ class MerchantTestCase(TestCase):
         should get a valid response from mechanic_api
         :return: None
         """
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
         )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {"id": 1}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
-        self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
+        self.assertEqual(res.json()["response_from_mechanic_api"], {"id": 1})
 
     def test_repeat_missing_request(self):
         """
@@ -156,12 +190,18 @@ class MerchantTestCase(TestCase):
         :return: None
         """
         del self.contact_mechanic_request_body["repeat_request_if_failed"]
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
         )
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {}
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
 
     def test_receive_report_and_get_report(self):
