@@ -15,7 +15,10 @@
 """
 contains all the views related to Merchant
 """
+import ipaddress
 import logging
+import socket
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +38,60 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+MECHANIC_API_ALLOWED_PATH = "/workshop/api/mechanic/receive_report"
+
+
+def _is_blocked_address(address):
+    """
+    True for link-local (cloud metadata), unspecified and multicast addresses
+    """
+    try:
+        ip = ipaddress.ip_address(address.split("%")[0])
+    except ValueError:
+        return True
+    return ip.is_link_local or ip.is_unspecified or ip.is_multicast
+
+
+def is_allowed_mechanic_api(url, request_hosts):
+    """
+    Validates the mechanic_api destination.
+    Only http(s) URLs without credentials, pointing to the public host serving
+    this request (Host / X-Forwarded-Host) or a host listed in
+    MECHANIC_API_ALLOWED_HOSTS, targeting the receive_report endpoint and
+    not resolving to link-local/metadata addresses are allowed.
+    """
+    if not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if parsed.path.rstrip("/") != MECHANIC_API_ALLOWED_PATH:
+        return False
+
+    hostname = parsed.hostname.lower()
+    host_for_compare = f"[{hostname}]" if ":" in hostname else hostname
+    if port:
+        host_for_compare = f"{host_for_compare}:{port}"
+    allowed_hosts = {h.strip().lower() for h in request_hosts if h and h.strip()}
+    allowed_hosts.update(settings.MECHANIC_API_ALLOWED_HOSTS)
+    if host_for_compare not in allowed_hosts:
+        return False
+
+    try:
+        addr_infos = socket.getaddrinfo(
+            hostname, port or None, proto=socket.IPPROTO_TCP
+        )
+    except socket.gaierror:
+        # Not resolvable: the request itself will fail to connect.
+        return True
+    return not any(_is_blocked_address(info[4][0]) for info in addr_infos)
 
 
 class ContactMechanicView(APIView):
@@ -79,6 +136,22 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_hosts = [
+            request.get_host(),
+            request.META.get("HTTP_X_FORWARDED_HOST", ""),
+        ]
+        if not is_allowed_mechanic_api(request_data["mechanic_api"], request_hosts):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             request_url = request_data["mechanic_api"]
@@ -86,6 +159,7 @@ class ContactMechanicView(APIView):
             try:
                 mechanic_response = requests.get(
                     request_url,
+                    allow_redirects=False,
                     params=request_data,
                     headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
                     verify=False,
