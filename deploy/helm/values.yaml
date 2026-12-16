@@ -18,6 +18,11 @@ secrets:
   mongoPassword: ""
   workshopSecretKey: ""
 tlsEnabled: false
+# When tlsEnabled is true, the key/cert are read from this pre-existing Secret
+# (not created by this chart and not stored in git), mounted at /app/tls. Create it with e.g.:
+#   kubectl create secret generic crapi-tls --from-file=server.key --from-file=server.crt --from-file=server.p12
+tlsSecret:
+  name: crapi-tls
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -81,7 +86,7 @@ identity:
     smtpAuth: true
     smtpStartTLS: true
     keyStoreType: PKCS12
-    keyStore: classpath:certs/server.p12
+    keyStore: file:/app/tls/server.p12
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity

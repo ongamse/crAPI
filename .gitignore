@@ -5,4 +5,8 @@ deploy/vagrant/.vagrant
 *.local
 services/chatbot/db
 services/certs/
+**/server.key
+**/server.p12
+**/server.keystore
+deploy/docker/tls/
 docker-compose.local.yml
