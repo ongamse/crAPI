@@ -137,6 +137,27 @@ class MerchantTestCase(TestCase):
                 self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
                 mock_get.assert_not_called()
 
+    def test_authorization_header_with_control_characters(self):
+        """
+        Authorization header containing CR/LF must not be forwarded
+        should get an error message and no outbound request
+        :return: None
+        """
+        auth_headers = {
+            "HTTP_AUTHORIZATION": "Bearer "
+            + self.user.email
+            + "\r\nX-Injected: 1"
+        }
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400)
+            mock_get.assert_not_called()
+
     def test_max_retries_exceeded(self):
         """
         increases number_of_repeats to 110

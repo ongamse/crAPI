@@ -42,6 +42,16 @@ logger = logging.getLogger()
 MECHANIC_API_ALLOWED_PATH = "/workshop/api/mechanic/receive_report"
 
 
+def is_safe_header_value(value):
+    """
+    True when value is a string free of CR/LF and other control characters
+    (horizontal tab is permitted by RFC 9110) so it cannot split HTTP headers
+    """
+    if not isinstance(value, str):
+        return False
+    return all(ch == "\t" or 0x20 <= ord(ch) < 0x7F for ch in value)
+
+
 def _is_blocked_address(address):
     """
     True for link-local (cloud metadata), unspecified and multicast addresses
@@ -152,6 +162,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        authorization = request.META.get("HTTP_AUTHORIZATION")
+        if authorization is not None and not is_safe_header_value(authorization):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             request_url = request_data["mechanic_api"]
@@ -161,7 +184,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     allow_redirects=False,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization},
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
