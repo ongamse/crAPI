@@ -19,17 +19,17 @@ import com.crapi.repository.*;
 import com.crapi.service.UserService;
 import com.crapi.service.VehicleOwnershipService;
 import com.crapi.utils.SMTPMailServer;
+import java.io.File;
+import java.io.IOException;
 import java.security.KeyManagementException;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.cert.CertificateException;
 import java.util.*;
 import javax.net.ssl.SSLContext;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.classic.HttpClient;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
 import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
-import org.apache.http.conn.ssl.TrustAllStrategy;
-import org.apache.http.conn.ssl.TrustStrategy;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,14 +64,36 @@ public class VehicleOwnershipServiceImpl implements VehicleOwnershipService {
   @Value("${api.gateway.password}")
   private String apiGatewayPassword;
 
+  @Value("${api.gateway.trust-store:}")
+  private String trustStorePath;
+
+  @Value("${api.gateway.trust-store-password:}")
+  private String trustStorePassword;
+
   public RestTemplate restTemplate()
-      throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {
+      throws KeyStoreException,
+          NoSuchAlgorithmException,
+          KeyManagementException,
+          CertificateException,
+          IOException {
     RestTemplateBuilder builder = new RestTemplateBuilder();
-    TrustStrategy allTrustStrategy = new TrustAllStrategy();
-    SSLContext sslContext =
-        org.apache.http.ssl.SSLContexts.custom().loadTrustMaterial(null, allTrustStrategy).build();
+    // Validate the server certificate chain and hostname. By default the JVM trust store is used;
+    // an additional trust store (e.g. holding a self-signed gateway certificate) can be supplied
+    // through api.gateway.trust-store (TLS_TRUSTSTORE).
+    SSLContext sslContext;
+    if (trustStorePath != null && !trustStorePath.isBlank()) {
+      sslContext =
+          org.apache.http.ssl.SSLContexts.custom()
+              .loadTrustMaterial(
+                  new File(trustStorePath),
+                  trustStorePassword == null ? null : trustStorePassword.toCharArray())
+              .build();
+    } else {
+      sslContext = org.apache.http.ssl.SSLContexts.createDefault();
+    }
     SSLConnectionSocketFactory csf =
-        new SSLConnectionSocketFactory(sslContext, NoopHostnameVerifier.INSTANCE);
+        new SSLConnectionSocketFactory(
+            sslContext, SSLConnectionSocketFactory.getDefaultHostnameVerifier());
     CloseableHttpClient httpClient =
         HttpClients.custom().setSSLSocketFactory(csf).setSSLContext(sslContext).build();
     builder =

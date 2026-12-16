@@ -264,3 +264,10 @@ if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_HEALTH = "https://{}/identity/health_check".format(
         get_env_value("IDENTITY_SERVICE")
     )
+
+# Server certificate validation for outbound HTTPS requests. Defaults to the
+# system trust store; set TLS_CA_BUNDLE to the path of a PEM CA bundle (for
+# example one containing the self-signed certificate of the identity service
+# or the API gateway) to trust additional CAs.
+TLS_CA_BUNDLE = os.environ.get("TLS_CA_BUNDLE")
+REQUESTS_VERIFY = TLS_CA_BUNDLE if TLS_CA_BUNDLE else True
