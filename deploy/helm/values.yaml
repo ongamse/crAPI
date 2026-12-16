@@ -18,6 +18,9 @@ secrets:
   mongoPassword: ""
   workshopSecretKey: ""
 tlsEnabled: false
+# Comma separated allowlist of origins permitted to call the identity/workshop APIs
+# cross-origin. Empty (default) allows same-origin requests only.
+corsAllowedOrigins: ""
 # When tlsEnabled is true, the key/cert are read from this pre-existing Secret
 # (not created by this chart and not stored in git), mounted at /app/tls. Create it with e.g.:
 #   kubectl create secret generic crapi-tls --from-file=server.key --from-file=server.crt --from-file=server.p12
