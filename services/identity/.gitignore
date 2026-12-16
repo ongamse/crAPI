@@ -23,3 +23,6 @@ gradle-app.setting
 bin/
 test-results/
 /pkg/
+
+# Never commit private key material
+jwks.json
