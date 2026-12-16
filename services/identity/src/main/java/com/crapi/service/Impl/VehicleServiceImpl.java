@@ -138,17 +138,20 @@ public class VehicleServiceImpl implements VehicleService {
 
   /**
    * @param carId
-   * @return VehicleDetails which is linked with this carId.
+   * @param request
+   * @return VehicleDetails which is linked with this carId, only when the vehicle is owned by the
+   *     token user.
    */
   @Transactional
   @Override
-  public VehicleLocationResponse getVehicleLocation(UUID carId) {
+  public VehicleLocationResponse getVehicleLocation(UUID carId, HttpServletRequest request) {
     VehicleDetails vehicleDetails = null;
     VehicleLocationResponse vehicleLocationForm = null;
     UserDetails userDetails = null;
     Random random = new Random();
     try {
-      vehicleDetails = vehicleDetailsRepository.findByUuid(carId);
+      User user = userService.getUserFromToken(request);
+      vehicleDetails = vehicleDetailsRepository.findByUuidAndOwner_id(carId, user.getId());
       if (vehicleDetails != null) {
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));
