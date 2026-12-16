@@ -19,13 +19,12 @@ import com.crapi.repository.UserRepository;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jwt.JWTParser;
-import com.nimbusds.jwt.PlainJWT;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.SignedJWT;
 import io.jsonwebtoken.*;
 import java.io.ByteArrayInputStream;
@@ -34,7 +33,6 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLConnection;
-import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.text.ParseException;
 import java.util.*;
@@ -60,16 +58,33 @@ public class JwtProvider {
 
   public JwtProvider(@Value("${app.jwksJson}") String jwksJson) {
     try {
-      Base64.Decoder decoder = Base64.getDecoder();
-      InputStream jwksStream = new ByteArrayInputStream(decoder.decode(jwksJson));
-      JWKSet jwkSet = JWKSet.load(jwksStream);
-      jwksStream.close();
+      JWKSet jwkSet = new JWKSet();
+      if (jwksJson != null && !jwksJson.isBlank()) {
+        Base64.Decoder decoder = Base64.getDecoder();
+        InputStream jwksStream = new ByteArrayInputStream(decoder.decode(jwksJson));
+        jwkSet = JWKSet.load(jwksStream);
+        jwksStream.close();
+      }
       List<JWK> keys = jwkSet.getKeys();
-      if (keys.size() != 1 || !Objects.equals(keys.get(0).getAlgorithm().getName(), "RS256")) {
-        throw new RuntimeException("Invalid JWKS key passed!!!");
+      RSAKey rsaKey;
+      if (keys.isEmpty()) {
+        // No signing key supplied at runtime (JWKS env / mounted jwks.json): generate an
+        // ephemeral key so that no private key material has to be stored in the repository.
+        log.warn("No JWKS signing key supplied; generating an ephemeral RSA key");
+        rsaKey =
+            new RSAKeyGenerator(2048)
+                .keyUse(KeyUse.SIGNATURE)
+                .algorithm(JWSAlgorithm.RS256)
+                .keyIDFromThumbprint(true)
+                .generate();
+        jwkSet = new JWKSet(rsaKey);
+      } else {
+        if (keys.size() != 1 || !Objects.equals(keys.get(0).getAlgorithm().getName(), "RS256")) {
+          throw new RuntimeException("Invalid JWKS key passed!!!");
+        }
+        rsaKey = keys.get(0).toRSAKey();
       }
 
-      RSAKey rsaKey = keys.get(0).toRSAKey();
       this.publicRSAKey = rsaKey.toPublicJWK();
       this.keyPair = rsaKey.toKeyPair();
       this.publicJwkSet = jwkSet.toJSONObject();
@@ -122,8 +137,46 @@ public class JwtProvider {
    * @return username from JWT Token
    */
   public String getUserNameFromJwtToken(String token) throws ParseException {
-    // Parse without verifying token signature
-    return JWTParser.parse(token).getJWTClaimsSet().getSubject();
+    // Claims are only trusted after the signature has been verified (fail closed)
+    SignedJWT signedJWT = SignedJWT.parse(token);
+    try {
+      if (!verifySignature(signedJWT)) {
+        throw new ParseException("JWT signature verification failed", 0);
+      }
+    } catch (JOSEException e) {
+      throw new ParseException("JWT signature verification failed: " + e.getMessage(), 0);
+    }
+    return signedJWT.getJWTClaimsSet().getSubject();
+  }
+
+  /**
+   * Verifies the signature of a parsed JWT with the trusted key (JWKS or key resolved from JKU
+   * header).
+   *
+   * @param signedJWT parsed token
+   * @return true only when the signature is cryptographically valid
+   */
+  private boolean verifySignature(SignedJWT signedJWT) throws JOSEException {
+    JWSHeader header = signedJWT.getHeader();
+    Algorithm alg = header.getAlgorithm();
+    // JWT Algorithm confusion vulnerability
+    log.debug("Algorithm: " + alg.getName());
+    if (Objects.equals(alg.getName(), "HS256")) {
+      // HMAC tokens are never accepted: tokens are issued with RS256 only
+      return false;
+    }
+    JWSVerifier verifier;
+    RSAKey verificationKey = getKeyFromJkuHeader(header);
+    if (verificationKey == null) {
+      log.debug("Key from JWKS: " + this.publicRSAKey.toJSONString());
+      verifier = new RSASSAVerifier(this.publicRSAKey);
+    } else {
+      log.debug("Key from JKU: " + verificationKey.toJSONString());
+      verifier = new RSASSAVerifier(verificationKey);
+    }
+    boolean valid = signedJWT.verify(verifier);
+    log.debug("JWT valid?: " + valid);
+    return valid;
   }
 
   // Load RSA Public Key for JKU header if present
@@ -147,22 +200,6 @@ public class JwtProvider {
     return null;
   }
 
-  // Construct secret for JWT Verification through HS256 (vulnerability)
-  private String getJwtSecret(JWSHeader header) throws JOSEException {
-    // defaultSecret is RSA Public Key as String
-    // Algorithm Confusion Attack
-    Base64.Encoder encoder = Base64.getEncoder();
-    String defaultSecret = encoder.encodeToString(this.publicRSAKey.toPublicKey().getEncoded());
-
-    // Check if KID header is pointing to /dev/null file
-    String kid = header.getKeyID();
-    if (kid != null && kid.contains("/dev/null")) {
-      return "AA==";
-    }
-
-    return defaultSecret;
-  }
-
   /**
    * @param authToken
    * @return validate token expire and true boolean
@@ -170,37 +207,10 @@ public class JwtProvider {
   public boolean validateJwtToken(String authToken) {
     try {
       SignedJWT signedJWT = SignedJWT.parse(authToken);
-      JWSHeader header = signedJWT.getHeader();
-      Algorithm alg = header.getAlgorithm();
-      boolean valid = false;
-      // JWT Algorithm confusion vulnerability
-      log.debug("Algorithm: " + alg.getName());
-      JWSVerifier verifier;
-      if (Objects.equals(alg.getName(), "HS256")) {
-        String secret = getJwtSecret(header);
-        log.debug("JWT Secret: " + secret);
-        verifier = new MACVerifier(secret.getBytes(StandardCharsets.UTF_8));
-      } else {
-        RSAKey verificationKey = getKeyFromJkuHeader(header);
-        if (verificationKey == null) {
-          log.debug("Key from JWKS: " + this.publicRSAKey.toJSONString());
-          verifier = new RSASSAVerifier(this.publicRSAKey);
-        } else {
-          log.debug("Key from JKU: " + verificationKey.toJSONString());
-          verifier = new RSASSAVerifier(verificationKey);
-        }
-        valid = signedJWT.verify(verifier);
-        log.debug("JWT valid?: " + valid);
-        return valid;
-      }
-
+      return verifySignature(signedJWT);
     } catch (ParseException e) {
-      try {
-        PlainJWT jwt = PlainJWT.parse(authToken);
-        return true;
-      } catch (ParseException parseException) {
-        log.error("Could not parse JWT Token -> Message: %d", parseException);
-      }
+      // Unsigned (alg=none) or malformed tokens are never valid
+      log.error("Could not parse signed JWT Token -> Message: %d", e);
     } catch (JOSEException e) {
       log.error("RSA JWK Extraction failed -> Message: %d", e);
     }

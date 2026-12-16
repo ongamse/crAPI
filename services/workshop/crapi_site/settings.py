@@ -61,11 +61,28 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit allowlist of Host header values (comma separated, host names only,
+# no port). The reverse proxy reaches this service as "crapi-workshop";
+# 0.0.0.0 is used by the container health check. Wildcards are not accepted.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "crapi-workshop,localhost,127.0.0.1,0.0.0.0"
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
+
+# Extra "host" or "host:port" values (comma separated) that the contact
+# mechanic feature may call back to, in addition to the host serving the request.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +116,14 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Explicit allowlist of cross-origin callers (comma separated, e.g.
+# "https://crapi.example.com"). Empty (default) allows no cross-origin requests;
+# the web UI is served same-origin through the reverse proxy.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
@@ -256,3 +280,10 @@ if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_HEALTH = "https://{}/identity/health_check".format(
         get_env_value("IDENTITY_SERVICE")
     )
+
+# Server certificate validation for outbound HTTPS requests. Defaults to the
+# system trust store; set TLS_CA_BUNDLE to the path of a PEM CA bundle (for
+# example one containing the self-signed certificate of the identity service
+# or the API gateway) to trust additional CAs.
+TLS_CA_BUNDLE = os.environ.get("TLS_CA_BUNDLE")
+REQUESTS_VERIFY = TLS_CA_BUNDLE if TLS_CA_BUNDLE else True

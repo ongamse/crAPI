@@ -15,6 +15,7 @@
 
 cd "$(dirname $0)"
 kubectl create namespace crapi
+../base/create-secrets.sh crapi
 
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ../base/rbac

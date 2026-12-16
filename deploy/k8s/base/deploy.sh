@@ -1,6 +1,7 @@
 #!/bin/bash
 cd "$(dirname $0)"
 kubectl create namespace crapi
+./create-secrets.sh crapi
 #kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
 
 kubectl create -n secret generic jwt-key-secret --from-file=../keys

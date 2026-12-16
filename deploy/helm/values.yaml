@@ -2,14 +2,30 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Credentials are NOT stored in this file. templates/secrets.yaml renders the
+# `secrets.name` Secret using the values below when set, otherwise it reuses the
+# existing Secret, otherwise it generates random values.
+# Override at install time, e.g. --set secrets.dbPassword=... (or use --set-file).
+apiGatewayPassword: ""
+secrets:
+  name: crapi-secrets
+  dbPassword: ""
+  mongoPassword: ""
+  workshopSecretKey: ""
 tlsEnabled: false
+# Comma separated allowlist of origins permitted to call the identity/workshop APIs
+# cross-origin. Empty (default) allows same-origin requests only.
+corsAllowedOrigins: ""
+# When tlsEnabled is true, the key/cert are read from this pre-existing Secret
+# (not created by this chart and not stored in git), mounted at /app/tls. Create it with e.g.:
+#   kubectl create secret generic crapi-tls --from-file=server.key --from-file=server.crt --from-file=server.p12
+tlsSecret:
+  name: crapi-tls
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -73,7 +89,7 @@ identity:
     smtpAuth: true
     smtpStartTLS: true
     keyStoreType: PKCS12
-    keyStore: classpath:certs/server.p12
+    keyStore: file:/app/tls/server.p12
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity
@@ -125,8 +141,9 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     filesLimit: 1000
+    # Comma separated Host header allowlist; empty uses the service name plus localhost.
+    allowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
@@ -155,7 +172,8 @@ chatbot:
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
-    apiPassword: Admin!123
+    # Optional. When empty the chatbot uses its built-in default (the seeded demo admin).
+    apiPassword: ""
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
     # type: "manual"
@@ -233,9 +251,7 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +294,6 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
     postgresDbName: crapi
   storage:
     # type: "manual"
