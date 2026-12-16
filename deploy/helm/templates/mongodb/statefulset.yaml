@@ -28,6 +28,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.mongodb.config.name }}
+            - secretRef:
+                name: {{ .Values.secrets.name }}
           volumeMounts:
             - mountPath: /data/db
               name: mongodb-data
