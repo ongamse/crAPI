@@ -61,7 +61,16 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit allowlist of Host header values (comma separated, host names only,
+# no port). The reverse proxy reaches this service as "crapi-workshop";
+# 0.0.0.0 is used by the container health check. Wildcards are not accepted.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "crapi-workshop,localhost,127.0.0.1,0.0.0.0"
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 # Extra "host" or "host:port" values (comma separated) that the contact
 # mechanic feature may call back to, in addition to the host serving the request.

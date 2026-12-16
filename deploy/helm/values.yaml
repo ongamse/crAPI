@@ -142,6 +142,8 @@ workshop:
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
     filesLimit: 1000
+    # Comma separated Host header allowlist; empty uses the service name plus localhost.
+    allowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:
