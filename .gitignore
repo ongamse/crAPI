@@ -5,4 +5,9 @@ deploy/vagrant/.vagrant
 *.local
 services/chatbot/db
 services/certs/
+services/tls/
+# Private keys / keystores must never be committed; mount them at runtime
+*.key
+*.p12
+*.keystore
 docker-compose.local.yml

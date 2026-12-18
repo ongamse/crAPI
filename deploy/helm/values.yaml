@@ -17,6 +17,12 @@ credentials:
   workshopSecretKey: ""
   apiGatewayPassword: ""
 tlsEnabled: false
+# When tlsEnabled is true, create a Secret with the private key (server.key) and
+# the identity PKCS12 keystore (server.p12), e.g.
+#   kubectl create secret generic crapi-tls --from-file=server.key --from-file=server.p12
+# It is mounted at /app/tls. Private keys are never stored in this repository.
+tls:
+  secretName: crapi-tls
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
@@ -80,7 +86,7 @@ identity:
     smtpAuth: true
     smtpStartTLS: true
     keyStoreType: PKCS12
-    keyStore: classpath:certs/server.p12
+    keyStore: file:/app/tls/server.p12
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity

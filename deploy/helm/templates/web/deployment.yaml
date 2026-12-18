@@ -18,10 +18,19 @@ spec:
         release: {{ .Release.Name }}
         {{- toYaml .Values.web.podLabels | nindent 8 }}
     spec:
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+            optional: true
       containers:
         - name: {{ .Values.web.name }}
           image: {{ .Values.web.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          volumeMounts:
+            - name: tls-key
+              mountPath: /app/tls
+              readOnly: true
           ports:
             - containerPort: 443
             - containerPort: 80
