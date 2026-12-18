@@ -37,6 +37,7 @@ spec:
         - name: jwt-key-secret
           secret:
             secretName: {{ .Values.identity.jwtKeySecret.name }}
+            optional: true
         - name: tls-key
           secret:
             secretName: {{ .Values.tls.secretName }}
@@ -46,7 +47,7 @@ spec:
           image: {{ .Values.identity.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           volumeMounts:
-            - mountPath: "/.keys"
+            - mountPath: "/app/keys"
               name: jwt-key-secret
               readOnly: true
             - mountPath: /app/tls

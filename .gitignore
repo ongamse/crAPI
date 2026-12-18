@@ -11,3 +11,6 @@ services/tls/
 *.p12
 *.keystore
 docker-compose.local.yml
+# Signing keys (JWKS with private key) must be supplied at runtime, never committed
+deploy/*/keys/jwks.json
+services/identity/jwks.json

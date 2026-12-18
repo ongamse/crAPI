@@ -16,7 +16,11 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
-kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+# Optional: supply your own signing key (JWKS with private key) as ../keys/jwks.json.
+# It is never committed; without it identity generates an ephemeral RSA key.
+if [ -f ../keys/jwks.json ]; then
+  kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+fi
 # Generate random credentials unless a crapi-credentials secret already exists.
 # They are never stored in git.
 if ! kubectl get secret -n crapi crapi-credentials >/dev/null 2>&1; then
