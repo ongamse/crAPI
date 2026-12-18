@@ -26,6 +26,9 @@ tls:
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
+# Comma separated origins allowed to call identity/workshop APIs cross-origin.
+# Empty means same-origin only (the web frontend proxies API calls).
+corsAllowedOrigins: ""
 
 waitForK8sResources:
   enabled: True
