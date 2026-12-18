@@ -41,6 +41,8 @@ services:
       - JWT_EXPIRATION=604800000
       - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      # Optional truststore for private CAs, e.g. -Djavax.net.ssl.trustStore=/app/keys/truststore.p12
+      - JAVA_TOOL_OPTIONS=${IDENTITY_JAVA_TOOL_OPTIONS:-}
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment or deploy/docker/.env}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_KEYSTORE_TYPE=PKCS12
@@ -127,6 +129,8 @@ services:
       - MONGO_DB_NAME=crapi
       - SECRET_KEY=${WORKSHOP_SECRET_KEY:?Set WORKSHOP_SECRET_KEY in the environment or deploy/docker/.env}
       - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      # Optional CA bundle (PEM) used to verify TLS certificates of internal services
+      - REQUESTS_CA_BUNDLE=${REQUESTS_CA_BUNDLE:-}
       - API_GATEWAY_PASSWORD=${API_GATEWAY_PASSWORD:?Set API_GATEWAY_PASSWORD in the environment or deploy/docker/.env}
       - TLS_ENABLED=${TLS_ENABLED:-false}
       - TLS_CERTIFICATE=certs/server.crt
