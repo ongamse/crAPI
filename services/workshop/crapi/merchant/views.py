@@ -18,6 +18,7 @@ contains all the views related to Merchant
 import ipaddress
 import logging
 import os
+import re
 import socket
 from urllib.parse import urlparse
 import requests
@@ -91,6 +92,17 @@ def is_allowed_mechanic_api_url(url):
     return True
 
 
+def is_safe_header_value(value):
+    """
+    Checks that a value forwarded as an outgoing HTTP header contains only
+    printable ASCII characters, so it cannot carry CR/LF or other control
+    characters (header injection / response splitting).
+    :param value: header value string
+    :returns True if the value is safe to forward, False otherwise
+    """
+    return isinstance(value, str) and re.fullmatch(r"[\x20-\x7e]*", value) is not None
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -133,6 +145,21 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        authorization_header = request.META.get("HTTP_AUTHORIZATION")
+        if authorization_header is not None and not is_safe_header_value(
+            authorization_header
+        ):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             request_url = request_data["mechanic_api"]
@@ -153,7 +180,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     allow_redirects=False,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization_header},
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:

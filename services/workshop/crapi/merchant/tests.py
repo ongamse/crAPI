@@ -160,6 +160,24 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
 
+    def test_unsafe_header_values_rejected(self):
+        """
+        values containing CR/LF or other control characters must not be
+        forwarded as an outgoing http header
+        :return: None
+        """
+        from crapi.merchant.views import is_safe_header_value
+
+        self.assertTrue(is_safe_header_value("Bearer abc.def-ghi"))
+        for value in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\x00",
+            "Bearer é",
+            None,
+        ]:
+            self.assertFalse(is_safe_header_value(value))
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
