@@ -76,10 +76,11 @@ func (server *Server) Run(addr string) {
 		if !is_cert || certificate == "" {
 			certificate = "certs/server.crt"
 		}
-		// Check if env variable TLS_KEY is set then use it as key else default to certs/server.key
+		// Check if env variable TLS_KEY is set then use it as key else default to the
+		// mounted secret at /app/tls/server.key (the key is not baked into the image)
 		key, is_key := os.LookupEnv("TLS_KEY")
 		if !is_key || key == "" {
-			key = "certs/server.key"
+			key = "/app/tls/server.key"
 		}
 		log.Println(srv.ListenAndServeTLS(certificate, key))
 	} else {

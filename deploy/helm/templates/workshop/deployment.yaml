@@ -35,15 +35,26 @@ spec:
             - "service"
             - {{ .Values.community.service.name | quote }}
       {{- end }}
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+            optional: true
       containers:
         - name: {{ .Values.workshop.name }}
           image: {{ .Values.workshop.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          volumeMounts:
+            - name: tls-key
+              mountPath: /app/tls
+              readOnly: true
           ports:
             - containerPort: {{ .Values.workshop.port }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.workshop.config.name }}
+            - secretRef:
+                name: {{ .Values.credentials.secretName }}
           {{- if .Values.workshop.resources }}
           resources:
             {{- toYaml .Values.workshop.resources | nindent 12 }}

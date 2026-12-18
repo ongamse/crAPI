@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -150,11 +152,17 @@ func GetPayMentInfo(w http.ResponseWriter, r *http.Request) {
 	w.Write(response_body)
 }
 
+// checkCreds validates the vendor basic-auth credentials. The password is
+// supplied via the API_GATEWAY_PASSWORD environment variable; if it is unset
+// every request is rejected (fail closed).
 func checkCreds(user string, pass string) bool {
-	if user == "vendorcrapi" && pass == "Pa$$4Vendor_1" {
-		return true
+	expected := os.Getenv("API_GATEWAY_PASSWORD")
+	if expected == "" {
+		return false
 	}
-	return false
+	userOK := subtle.ConstantTimeCompare([]byte(user), []byte("vendorcrapi")) == 1
+	passOK := subtle.ConstantTimeCompare([]byte(pass), []byte(expected)) == 1
+	return userOK && passOK
 }
 
 func maskLeft(s string) string {
@@ -168,12 +176,24 @@ func maskLeft(s string) string {
 func main() {
 	port := flag.Int("port", 443, "port number")
 	flag.Parse()
+	if os.Getenv("API_GATEWAY_PASSWORD") == "" {
+		log.Println("API_GATEWAY_PASSWORD is not set; vendor requests will be rejected")
+	}
 	http.HandleFunc("/", HelloServer)
 	http.HandleFunc("/v1/vin/ownership", GetOwners)
 	http.HandleFunc("/v1/payment", GetPayMentInfo)
 	listen_addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Listening on %s", listen_addr)
-	err := http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	certFile := os.Getenv("TLS_CERTIFICATE")
+	if certFile == "" {
+		certFile = "server.crt"
+	}
+	// The private key is not baked into the image; it is mounted at runtime.
+	keyFile := os.Getenv("TLS_KEY")
+	if keyFile == "" {
+		keyFile = "/app/tls/server.key"
+	}
+	err := http.ListenAndServeTLS(listen_addr, certFile, keyFile, nil)
 	if err != nil {
 		log.Fatal("ListenAndServe: ", err)
 	}

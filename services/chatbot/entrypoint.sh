@@ -25,7 +25,7 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
     TLS_CERTIFICATE=$DIR/certs/server.crt
   fi
   if [ "$TLS_KEY" = "" ]; then
-    TLS_KEY=$DIR/certs/server.key
+    TLS_KEY=/app/tls/server.key
   fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"

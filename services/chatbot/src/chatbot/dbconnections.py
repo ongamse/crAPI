@@ -1,16 +1,20 @@
 import os
+from urllib.parse import quote_plus
 
 MONGO_USER = os.environ.get("MONGO_DB_USER", "admin")
-MONGO_PASSWORD = os.environ.get("MONGO_DB_PASSWORD", "crapisecretpassword")
+# No default: the MongoDB password must be supplied via the environment.
+# NOTE: the previously hard-coded default password remains in git history and
+# must be rotated (revoked/reissued).
+MONGO_PASSWORD = os.environ.get("MONGO_DB_PASSWORD")
+if not MONGO_PASSWORD:
+    raise RuntimeError("MONGO_DB_PASSWORD environment variable must be set")
 MONGO_HOST = os.environ.get("MONGO_DB_HOST", "mongodb")
 MONGO_PORT = os.environ.get("MONGO_DB_PORT", "27017")
 MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "crapi")
 
-MONGO_CONNECTION_URI = "mongodb://%s:%s@%s:%s/?directConnection=true" % (
-    MONGO_USER,
-    MONGO_PASSWORD,
-    MONGO_HOST,
-    MONGO_PORT,
+_MONGO_USERINFO = f"{quote_plus(MONGO_USER)}:{quote_plus(MONGO_PASSWORD)}"
+MONGO_CONNECTION_URI = (
+    f"mongodb://{_MONGO_USERINFO}@{MONGO_HOST}:{MONGO_PORT}/?directConnection=true"
 )
 
 MONGO_CONNECTION_URI_ATLAS = "mongodb+srv://%s:%s@%s?retryWrites=true&w=majority" % (
