@@ -393,7 +393,12 @@ class DownloadReportView(APIView):
             )
 
         filename_from_user = unquote(filename_from_user)
-        full_path = os.path.abspath(os.path.join(settings.BASE_DIR, "reports",  filename_from_user))
+        full_path = safe_reports_path(filename_from_user)
+        if full_path is None:
+            return Response(
+                {"message": "Invalid input."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         if os.path.exists(full_path) and os.path.isfile(full_path):
             return FileResponse(open(full_path, 'rb'))
         elif not os.path.exists(full_path):
@@ -415,13 +420,33 @@ def validate_filename(input: str) -> bool:
     return bool(url_encoded_pattern.fullmatch(input))
 
 
+def safe_reports_path(name):
+    """
+    Resolves `name` inside the reports directory. Returns the canonical
+    absolute path, or None if it would escape the reports directory.
+    """
+    reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
+    if not name or "\x00" in name:
+        return None
+    candidate = os.path.realpath(os.path.join(reports_dir, name))
+    if os.path.commonpath([reports_dir, candidate]) != reports_dir:
+        return None
+    if candidate == reports_dir:
+        return None
+    return candidate
+
+
 def service_report_pdf(response_data, report_id):
     """
     Generates service report's PDF file from a template and saves it to the disk.
     """
     reports_dir = os.path.join(settings.BASE_DIR, 'reports')
     os.makedirs(reports_dir, exist_ok=True)
-    report_filepath = os.path.join(reports_dir, f"report_{report_id}")
+    if not re.fullmatch(r"[0-9]+", str(report_id)):
+        raise ValueError("Invalid report id")
+    report_filepath = safe_reports_path(f"report_{report_id}")
+    if report_filepath is None:
+        raise ValueError("Invalid report path")
 
     template = get_template('service_report.html')
     html_string = template.render({'service': response_data})
