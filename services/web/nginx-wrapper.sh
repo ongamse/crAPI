@@ -21,6 +21,13 @@ else
     export HTTP_PROTOCOL=http
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.conf.template
 fi
+# The private key is not committed to the repo. If it is not supplied at
+# runtime (mounted file / Secret), generate an ephemeral self-signed pair.
+if [ ! -f /app/certs/server.key ] || [ ! -f /app/certs/server.crt ]; then
+    echo "TLS key/certificate not found; generating an ephemeral self-signed certificate"
+    mkdir -p /app/certs
+    (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -keyout /app/certs/server.key -out /app/certs/server.crt -sha256 -days 365 -subj "/CN=localhost") || exit 1
+fi
 ls -al /app/certs
 env
 envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
