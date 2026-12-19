@@ -27,7 +27,12 @@ kubectl create -n crapi secret generic crapi-identity-secret --from-literal=DB_P
 kubectl create -n crapi secret generic crapi-community-secret --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=MONGO_DB_PASSWORD="$MONGO_DB_PASSWORD"
 kubectl create -n crapi secret generic crapi-workshop-secret --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=MONGO_DB_PASSWORD="$MONGO_DB_PASSWORD" --from-literal=SECRET_KEY="$SECRET_KEY"
 
-kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+# Optional operator-supplied JWKS (../keys/jwks.json, never committed); otherwise identity generates an ephemeral key.
+if [ -f ../keys/jwks.json ]; then
+  kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
+else
+  kubectl create -n crapi secret generic jwt-key-secret
+fi
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
 kubectl apply -n crapi -f ../base/postgres
