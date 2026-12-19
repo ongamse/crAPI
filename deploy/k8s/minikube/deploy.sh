@@ -16,6 +16,17 @@
 cd "$(dirname $0)"
 kubectl create namespace crapi
 
+# Credentials are supplied via the environment; nothing is stored in the repo.
+: "${DB_PASSWORD:?Set DB_PASSWORD}"
+: "${MONGO_DB_PASSWORD:?Set MONGO_DB_PASSWORD}"
+: "${SECRET_KEY:?Set SECRET_KEY}"
+kubectl create -n crapi secret generic postgres-secret --from-literal=POSTGRES_PASSWORD="$DB_PASSWORD"
+kubectl create -n crapi secret generic mongodb-secret --from-literal=MONGO_INITDB_ROOT_PASSWORD="$MONGO_DB_PASSWORD"
+kubectl create -n crapi secret generic mailhog-secret --from-literal=MH_MONGO_URI="admin:${MONGO_DB_PASSWORD}@mongodb:27017"
+kubectl create -n crapi secret generic crapi-identity-secret --from-literal=DB_PASSWORD="$DB_PASSWORD"
+kubectl create -n crapi secret generic crapi-community-secret --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=MONGO_DB_PASSWORD="$MONGO_DB_PASSWORD"
+kubectl create -n crapi secret generic crapi-workshop-secret --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=MONGO_DB_PASSWORD="$MONGO_DB_PASSWORD" --from-literal=SECRET_KEY="$SECRET_KEY"
+
 kubectl create -n crapi secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ../base/rbac
 kubectl apply -n crapi -f ../base/mongodb
