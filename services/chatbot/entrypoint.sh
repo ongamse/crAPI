@@ -27,6 +27,15 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   if [ "$TLS_KEY" = "" ]; then
     TLS_KEY=$DIR/certs/server.key
   fi
+  # The private key is not committed to the repo. If it is not supplied at
+  # runtime (mounted file / Secret), generate an ephemeral self-signed pair.
+  if [ ! -f "$TLS_KEY" ] || [ ! -f "$TLS_CERTIFICATE" ]; then
+    echo "TLS key/certificate not found; generating an ephemeral self-signed certificate"
+    TLS_TMP_DIR=$(mktemp -d)
+    (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TLS_TMP_DIR/server.key" -out "$TLS_TMP_DIR/server.crt" -sha256 -days 365 -subj "/CN=localhost") || exit 1
+    TLS_CERTIFICATE=$TLS_TMP_DIR/server.crt
+    TLS_KEY=$TLS_TMP_DIR/server.key
+  fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
   uvicorn chatbot.app:app --timeout-keep-alive 600 --host 0.0.0.0 --port ${SERVER_PORT} --ssl-certfile $TLS_CERTIFICATE --ssl-keyfile $TLS_KEY --log-level=debug

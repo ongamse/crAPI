@@ -1,13 +1,22 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"hash/fnv"
 	"log"
-	"math/rand"
+	"math/big"
+	mrand "math/rand"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -81,7 +90,7 @@ func GetOwners(w http.ResponseWriter, r *http.Request) {
 	h := fnv.New32a()
 	h.Write([]byte(vin))
 	seed := int64(h.Sum32())
-	src := rand.NewSource(seed)
+	src := mrand.NewSource(seed)
 	fake := faker.NewWithSeed(src)
 	fmt.Printf("Vehicle: %+v : Seed %d\n", vin, seed)
 	w.Header().Set("Content-Type", "application/json")
@@ -128,7 +137,7 @@ func GetPayMentInfo(w http.ResponseWriter, r *http.Request) {
 	h := fnv.New32a()
 	h.Write([]byte(p_req.User.Phone))
 	seed := int64(h.Sum32())
-	src := rand.NewSource(seed)
+	src := mrand.NewSource(seed)
 	fake := faker.NewWithSeed(src)
 	payment_res := PaymentInfoResponse{}
 	payment_res.TransactionId = p_req.Order.TransactionId
@@ -173,8 +182,50 @@ func main() {
 	http.HandleFunc("/v1/payment", GetPayMentInfo)
 	listen_addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Listening on %s", listen_addr)
-	err := http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	var err error
+	// The private key is not committed to the repo. If it is not supplied at
+	// runtime (mounted file / Secret), fall back to an ephemeral self-signed pair.
+	_, certErr := os.Stat("server.crt")
+	_, keyErr := os.Stat("server.key")
+	if certErr == nil && keyErr == nil {
+		err = http.ListenAndServeTLS(listen_addr, "server.crt", "server.key", nil)
+	} else {
+		log.Printf("TLS key/certificate not found; using an ephemeral self-signed certificate")
+		var cert tls.Certificate
+		cert, err = generateEphemeralCert()
+		if err == nil {
+			srv := &http.Server{Addr: listen_addr, TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}}}
+			err = srv.ListenAndServeTLS("", "")
+		}
+	}
 	if err != nil {
 		log.Fatal("ListenAndServe: ", err)
 	}
+}
+
+// generateEphemeralCert creates an in-memory self-signed certificate; the key is never written to disk.
+func generateEphemeralCert() (tls.Certificate, error) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	tmpl := x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: "gateway-service"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		DNSNames:     []string{"gateway-service", "api.mypremiumdealership.com", "mypremiumdealership.com"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(365 * 24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: priv}, nil
 }

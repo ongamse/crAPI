@@ -15,7 +15,15 @@
 package router
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"errors"
 	"log"
+	"math/big"
 	"net/http"
 	_ "net/http/pprof"
 	"os"
@@ -81,8 +89,49 @@ func (server *Server) Run(addr string) {
 		if !is_key || key == "" {
 			key = "certs/server.key"
 		}
+		// The private key is not committed to the repo. If it is not supplied at
+		// runtime (mounted file / Secret), fall back to an ephemeral self-signed pair.
+		_, certErr := os.Stat(certificate)
+		_, keyErr := os.Stat(key)
+		if certErr != nil || keyErr != nil {
+			log.Println("TLS key/certificate not found; using an ephemeral self-signed certificate")
+			cert, err := generateEphemeralCert()
+			if err != nil {
+				log.Println(err)
+				return
+			}
+			srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
+			log.Println(srv.ListenAndServeTLS("", ""))
+			return
+		}
 		log.Println(srv.ListenAndServeTLS(certificate, key))
 	} else {
 		log.Println(srv.ListenAndServe())
 	}
+}
+
+// generateEphemeralCert creates an in-memory self-signed certificate; the key is never written to disk.
+func generateEphemeralCert() (tls.Certificate, error) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	tmpl := x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: "localhost"},
+		DNSNames:     []string{"localhost", "crapi-community"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(365 * 24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
+	if err != nil {
+		return tls.Certificate{}, errors.New("failed to create ephemeral certificate: " + err.Error())
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: priv}, nil
 }

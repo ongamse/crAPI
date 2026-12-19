@@ -44,6 +44,15 @@ if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
   if [ "$TLS_KEY" = "" ]; then
     TLS_KEY=$DIR/certs/server.key
   fi
+  # The private key is not committed to the repo. If it is not supplied at
+  # runtime (mounted file / Secret), generate an ephemeral self-signed pair.
+  if [ ! -f "$TLS_KEY" ] || [ ! -f "$TLS_CERTIFICATE" ]; then
+    echo "TLS key/certificate not found; generating an ephemeral self-signed certificate"
+    TLS_TMP_DIR=$(mktemp -d)
+    (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TLS_TMP_DIR/server.key" -out "$TLS_TMP_DIR/server.crt" -sha256 -days 365 -subj "/CN=localhost") || exit 1
+    TLS_CERTIFICATE=$TLS_TMP_DIR/server.crt
+    TLS_KEY=$TLS_TMP_DIR/server.key
+  fi
   echo "TLS_CERTIFICATE: $TLS_CERTIFICATE"
   echo "TLS_KEY: $TLS_KEY"
   # python3 manage.py runserver_plus --cert-file $TLS_CERTIFICATE --key-file $TLS_KEY --noreload 0.0.0.0:${SERVER_PORT}

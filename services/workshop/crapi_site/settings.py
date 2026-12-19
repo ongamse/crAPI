@@ -61,7 +61,26 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header values accepted by this service (protects against DNS rebinding and
+# Host header attacks). Override with the comma separated ALLOWED_HOSTS environment
+# variable; a bare "*" is ignored. The defaults cover the service names used by the
+# default docker-compose / helm / k8s deployments (the web gateway proxies to the
+# workshop using its service name) and local access / health checks.
+_DEFAULT_ALLOWED_HOSTS = [
+    "crapi-workshop",
+    "workshop-service",
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "[::1]",
+]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+] or list(_DEFAULT_ALLOWED_HOSTS)
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
@@ -99,7 +118,15 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Cross-origin requests are rejected unless the origin is explicitly listed in the
+# comma separated CORS_ALLOWED_ORIGINS environment variable (default: same-origin only).
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+CORS_ALLOW_CREDENTIALS = False
 
 ROOT_URLCONF = "crapi_site.urls"
 

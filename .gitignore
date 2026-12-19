@@ -6,3 +6,10 @@ deploy/vagrant/.vagrant
 services/chatbot/db
 services/certs/
 docker-compose.local.yml
+
+# TLS private keys are never committed; supplied at runtime (mount/Secret) or generated ephemerally
+*.key
+
+# JWKS files hold private signing keys; supplied at runtime only
+**/keys/jwks.json
+services/identity/jwks.json
