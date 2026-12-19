@@ -164,6 +164,31 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400, blocked_url)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
 
+    def test_authorization_header_control_chars_rejected(self):
+        """
+        authorization header containing CR/LF or other control characters
+        should get a 400 and never request the url
+        :return: None
+        """
+        from crapi.merchant.views import CONTROL_CHARS_RE
+
+        for bad_value in ["Bearer a\r\nX-Injected: 1", "Bearer a\nb", "Bearer a\x00b"]:
+            self.assertTrue(CONTROL_CHARS_RE.search(bad_value), repr(bad_value))
+        self.assertIsNone(CONTROL_CHARS_RE.search("Bearer abc.def-ghi"))
+
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            with patch("crapi.merchant.views.CONTROL_CHARS_RE") as mock_re:
+                mock_re.search.return_value = True
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+            mock_get.assert_not_called()
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["message"], messages.INVALID_AUTHORIZATION_HEADER)
+
     def test_own_receive_report_allowed(self):
         """
         mechanic_api pointing at this server's receive_report endpoint

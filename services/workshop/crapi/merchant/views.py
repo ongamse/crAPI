@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -36,6 +37,9 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+# CR, LF and other control characters must never reach an outbound HTTP header
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class ContactMechanicView(APIView):
@@ -93,6 +97,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        auth_header = request.META.get("HTTP_AUTHORIZATION")
+        if auth_header is not None and CONTROL_CHARS_RE.search(auth_header):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -100,7 +117,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": auth_header},
                     verify=False,
                     allow_redirects=False,
                 )
