@@ -43,7 +43,9 @@ public class SMTPMailServer {
     boolean useMailHog = false;
     try {
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = parseRecipients(sendMail);
+      String safeSubject = sanitizeHeaderValue(subject);
+      String safeBody = sanitizeBody(body);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,17 +71,68 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
-      msg.setContent(body, "text/html");
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
+      msg.setContent(safeBody, "text/html");
       msg.setSentDate(new Date());
 
       MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
+      messageBodyPart.setContent(safeBody, "text/html");
 
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
+    }
+  }
+
+  /**
+   * Strictly parse and validate recipient addresses. Rejects CR/LF and other control characters
+   * (header injection) and any address that is not syntactically valid.
+   */
+  static InternetAddress[] parseRecipients(String recipients) throws AddressException {
+    if (recipients == null || recipients.isBlank()) {
+      throw new AddressException("Recipient address is empty");
+    }
+    rejectControlCharacters(recipients);
+    InternetAddress[] parsed = InternetAddress.parse(recipients, true);
+    if (parsed.length == 0) {
+      throw new AddressException("Recipient address is empty", recipients);
+    }
+    for (InternetAddress address : parsed) {
+      address.validate();
+    }
+    return parsed;
+  }
+
+  /** Header values (e.g. subject) must not contain CR/LF or other control characters. */
+  static String sanitizeHeaderValue(String value) {
+    if (value == null) {
+      return "";
+    }
+    rejectControlCharacters(value);
+    return value;
+  }
+
+  /** Message body may contain tabs and line breaks, but no other control characters. */
+  static String sanitizeBody(String value) {
+    if (value == null) {
+      return "";
+    }
+    StringBuilder sb = new StringBuilder(value.length());
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (!Character.isISOControl(c) || c == '\t' || c == '\n' || c == '\r') {
+        sb.append(c);
+      }
+    }
+    return sb.toString();
+  }
+
+  private static void rejectControlCharacters(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      if (Character.isISOControl(value.charAt(i))) {
+        throw new IllegalArgumentException("Control characters are not allowed in mail headers");
+      }
     }
   }
 }
