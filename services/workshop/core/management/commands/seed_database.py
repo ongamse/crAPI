@@ -63,6 +63,7 @@ def create_mechanics():
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
+            # Demo lab account password (documented in the Postman collection), not a real credential.
             "password": "Admin1@#",
             "mechanic_code": "TRAC_JHN",
         },
@@ -70,6 +71,7 @@ def create_mechanics():
             "name": "James",
             "email": "james@example.com",
             "number": "",
+            # Demo lab account password (documented in the Postman collection), not a real credential.
             "password": "Admin1@#",
             "mechanic_code": "TRAC_JME",
         },
