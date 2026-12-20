@@ -1,7 +1,7 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: No JWT signing key is stored in the repository; the identity service generates an ephemeral RSA key at startup (tokens are invalidated on restart). To use a persistent key, add your own *jwks.json* (a single RS256 RSA JWK) in the *keys* folder in each deployment folder such as `/deploy/docker/keys`. Do not commit it.
 
 > **Note**: TLS private keys (`server.key`) are not stored in the repository. When `TLS_ENABLED=true`, each image uses a self-signed key pair generated at image build time. To use your own, run `services/gencert.sh <hostname>` before building, or mount your key and certificate into the container and set `TLS_KEY` and `TLS_CERTIFICATE`.
 
