@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -93,13 +93,23 @@ class MerchantTestCase(TestCase):
             vehicle_model=self.vehicle_model,
         )
         self.contact_mechanic_request_body = {
-            "mechanic_api": "https://www.google.com",
+            "mechanic_api": "http://testserver/workshop/api/mechanic/receive_report",
             "repeat_request_if_failed": True,
             "number_of_repeats": 5,
             "mechanic_code": self.mechanic["mechanic_code"],
             "vin": self.vehicle.vin,
             "problem_details": "My Car is not working",
         }
+
+        # outbound call to the mechanic api is mocked; no network in unit tests
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"sent": True}
+        requests_get_patcher = patch(
+            "crapi.merchant.views.requests.get", return_value=mock_response
+        )
+        self.mock_requests_get = requests_get_patcher.start()
+        self.addCleanup(requests_get_patcher.stop)
 
     def test_max_retries_exceeded(self):
         """
@@ -134,6 +144,31 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_ssrf_mechanic_api_rejected(self):
+        """
+        mechanic_api pointing to hosts / paths outside the allowlist
+        should get a 400 and no outbound request is made
+        :return: None
+        """
+        for url in [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://localhost:8000/workshop/api/mechanic/receive_report",
+            "http://testserver/other/path",
+            "http://testserver@evil.com/workshop/api/mechanic/receive_report",
+            "http://evil.com/workshop/api/mechanic/receive_report",
+            "file:///etc/passwd",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400, url)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+        self.mock_requests_get.assert_not_called()
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
@@ -147,7 +182,11 @@ class MerchantTestCase(TestCase):
             content_type="application/json"
         )
         self.assertEqual(res.status_code, 200)
-        self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
+        self.assertEqual(res.json()["response_from_mechanic_api"], {"sent": True})
+        self.assertEqual(
+            self.mock_requests_get.call_args[0][0],
+            self.contact_mechanic_request_body["mechanic_api"],
+        )
 
     def test_repeat_missing_request(self):
         """
