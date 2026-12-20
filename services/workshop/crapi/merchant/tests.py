@@ -187,6 +187,10 @@ class MerchantTestCase(TestCase):
             self.mock_requests_get.call_args[0][0],
             self.contact_mechanic_request_body["mechanic_api"],
         )
+        self.assertEqual(
+            self.mock_requests_get.call_args[1]["headers"],
+            {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+        )
 
     def test_repeat_missing_request(self):
         """

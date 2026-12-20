@@ -17,6 +17,7 @@ contains all the views related to Merchant
 """
 import ipaddress
 import logging
+import re
 from urllib.parse import urlsplit
 
 import requests
@@ -87,6 +88,24 @@ def get_validated_mechanic_url(request, url):
     return url
 
 
+def get_validated_bearer_header(value):
+    """
+    Validate a request supplied Authorization header before it is forwarded
+    in an outgoing request. Only a "Bearer <token>" value made of visible
+    ASCII characters (no whitespace / CR / LF / control characters) is
+    accepted, and the header is rebuilt from the validated token.
+    :returns the sanitized header value or None
+    """
+    if not isinstance(value, str):
+        return None
+    if not value.startswith("Bearer "):
+        return None
+    token = value[len("Bearer ") :]
+    if not re.fullmatch(r"[\x21-\x7e]+", token):
+        return None
+    return "Bearer " + token
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -142,6 +161,15 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        authorization_header = get_validated_bearer_header(
+            request.META.get("HTTP_AUTHORIZATION")
+        )
+        if authorization_header is None:
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -149,7 +177,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization_header},
                     verify=False,
                     allow_redirects=False,
                 )
