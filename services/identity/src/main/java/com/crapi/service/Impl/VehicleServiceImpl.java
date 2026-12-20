@@ -138,11 +138,12 @@ public class VehicleServiceImpl implements VehicleService {
 
   /**
    * @param carId
-   * @return VehicleDetails which is linked with this carId.
+   * @param request getting jwt token for user from request header
+   * @return VehicleDetails which is linked with this carId, only if the token user owns it.
    */
   @Transactional
   @Override
-  public VehicleLocationResponse getVehicleLocation(UUID carId) {
+  public VehicleLocationResponse getVehicleLocation(UUID carId, HttpServletRequest request) {
     VehicleDetails vehicleDetails = null;
     VehicleLocationResponse vehicleLocationForm = null;
     UserDetails userDetails = null;
@@ -153,6 +154,11 @@ public class VehicleServiceImpl implements VehicleService {
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));
         if (vehicleDetails.getOwner() != null) {
+          User requestUser = userService.getUserFromToken(request);
+          if (requestUser == null
+              || !Objects.equals(requestUser.getId(), vehicleDetails.getOwner().getId())) {
+            return null;
+          }
           userDetails = userDetailsRepository.findByUser_id(vehicleDetails.getOwner().getId());
           vehicleLocationForm =
               new VehicleLocationResponse(
