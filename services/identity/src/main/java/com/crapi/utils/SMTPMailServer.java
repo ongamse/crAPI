@@ -21,6 +21,7 @@ import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.*;
 import java.util.Date;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,8 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class SMTPMailServer {
+  private static final Pattern CRLF = Pattern.compile("[\\r\\n]");
+
   @Autowired MailConfiguration mailConfiguration;
 
   @Autowired MailHogConfiguration mailhogConfiguration;
@@ -42,6 +45,11 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      // Reject header injection (CR/LF) in recipient list; strip CR/LF from subject.
+      if (sendMail == null || CRLF.matcher(sendMail).find()) {
+        throw new IllegalArgumentException("Invalid recipient address: contains line break");
+      }
+      subject = subject == null ? null : CRLF.matcher(subject).replaceAll(" ");
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
       InternetAddress[] emails = InternetAddress.parse(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
@@ -69,7 +77,7 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
