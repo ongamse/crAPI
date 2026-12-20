@@ -393,7 +393,14 @@ class DownloadReportView(APIView):
             )
 
         filename_from_user = unquote(filename_from_user)
-        full_path = os.path.abspath(os.path.join(settings.BASE_DIR, "reports",  filename_from_user))
+        reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
+        full_path = os.path.realpath(os.path.join(reports_dir, filename_from_user))
+        # Reject any path that resolves outside the reports directory
+        if os.path.commonpath([reports_dir, full_path]) != reports_dir:
+            return Response(
+                {"message": "Invalid input."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         if os.path.exists(full_path) and os.path.isfile(full_path):
             return FileResponse(open(full_path, 'rb'))
         elif not os.path.exists(full_path):
@@ -421,7 +428,16 @@ def service_report_pdf(response_data, report_id):
     """
     reports_dir = os.path.join(settings.BASE_DIR, 'reports')
     os.makedirs(reports_dir, exist_ok=True)
-    report_filepath = os.path.join(reports_dir, f"report_{report_id}")
+    # Only digits are allowed in the file name; reject anything else
+    safe_report_id = str(report_id)
+    if not re.fullmatch(r"[0-9]+", safe_report_id):
+        raise ValueError(messages.INVALID_REPORT_ID)
+    real_reports_dir = os.path.realpath(reports_dir)
+    report_filepath = os.path.realpath(
+        os.path.join(real_reports_dir, f"report_{safe_report_id}")
+    )
+    if os.path.commonpath([real_reports_dir, report_filepath]) != real_reports_dir:
+        raise ValueError(messages.INVALID_REPORT_ID)
 
     template = get_template('service_report.html')
     html_string = template.render({'service': response_data})
