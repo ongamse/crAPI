@@ -3,6 +3,8 @@ Setup | crAPI
 
 > **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
 
+> **Note**: TLS private keys (`server.key`) are not stored in the repository. When `TLS_ENABLED=true`, each image uses a self-signed key pair generated at image build time. To use your own, run `services/gencert.sh <hostname>` before building, or mount your key and certificate into the container and set `TLS_KEY` and `TLS_CERTIFICATE`.
+
 ## Docker and docker compose
 
 You'll need to have Docker and docker-compose installed and running on your host system. Also, the version of docker-compose should be `1.27.0` or above. Check your docker-compose version using:

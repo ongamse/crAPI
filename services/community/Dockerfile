@@ -33,9 +33,14 @@ FROM alpine:3
 
 # go
 WORKDIR /app
-RUN apk update && apk add --no-cache curl
+RUN apk update && apk add --no-cache curl openssl
 COPY --from=builder /dist/main /app/main
 COPY certs /app/certs
+# The private key is never committed. Generate an image-local self-signed pair at build time
+# unless services/gencert.sh already provided one (or mount your own and set TLS_CERTIFICATE/TLS_KEY).
+RUN [ -f /app/certs/server.key ] || (openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+    -keyout /app/certs/server.key -out /app/certs/server.crt -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost,DNS:crapi-community" && chmod 600 /app/certs/server.key)
 COPY health.sh /app/health.sh
 RUN ls -al /app
 
