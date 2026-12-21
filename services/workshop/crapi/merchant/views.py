@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 from urllib.parse import urlsplit
 import requests
 from django.core.exceptions import DisallowedHost
@@ -38,6 +39,8 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+BEARER_TOKEN_PATTERN = re.compile(r"[\x21-\x7e]+")
 
 
 class ContactMechanicView(APIView):
@@ -101,6 +104,18 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Rebuild the forwarded header from the bearer token only, restricted
+        # to printable non-whitespace ASCII so no CR/LF or other control
+        # characters can be injected into the outbound request headers.
+        auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+        token = auth_header[7:] if auth_header.startswith("Bearer ") else ""
+        if not BEARER_TOKEN_PATTERN.fullmatch(token):
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        outbound_headers = {"Authorization": f"Bearer {token}"}
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -108,7 +123,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers=outbound_headers,
                     verify=False,
                     allow_redirects=False,
                 )
