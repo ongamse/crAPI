@@ -21,6 +21,7 @@ import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.*;
 import java.util.Date;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -32,6 +33,13 @@ public class SMTPMailServer {
 
   @Autowired MailHogConfiguration mailhogConfiguration;
 
+  private static final Pattern CRLF_PATTERN = Pattern.compile("[\\r\\n]");
+
+  /** Remove CR/LF so untrusted data cannot inject additional mail headers. */
+  private static String sanitizeHeaderValue(String value) {
+    return value == null ? null : CRLF_PATTERN.matcher(value).replaceAll(" ");
+  }
+
   /**
    * @param sendMail
    * @param body
@@ -42,8 +50,14 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      if (sendMail == null || CRLF_PATTERN.matcher(sendMail).find()) {
+        throw new IllegalArgumentException("Invalid recipient address");
+      }
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = InternetAddress.parse(sendMail, true);
+      for (InternetAddress address : emails) {
+        address.validate();
+      }
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,8 +83,8 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(sanitizeHeaderValue(subject));
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
