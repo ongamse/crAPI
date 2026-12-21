@@ -6,12 +6,12 @@ MONGO_HOST = os.environ.get("MONGO_DB_HOST", "mongodb")
 MONGO_PORT = os.environ.get("MONGO_DB_PORT", "27017")
 MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "crapi")
 
-MONGO_CONNECTION_URI = "mongodb://%s:%s@%s:%s/?directConnection=true" % (
-    MONGO_USER,
-    MONGO_PASSWORD,
+# Credentials are not embedded in the URI; pass MONGO_AUTH_KWARGS to the client.
+MONGO_CONNECTION_URI = "mongodb://%s:%s/?directConnection=true" % (
     MONGO_HOST,
     MONGO_PORT,
 )
+MONGO_AUTH_KWARGS = {"username": MONGO_USER, "password": MONGO_PASSWORD}
 
 MONGO_CONNECTION_URI_ATLAS = "mongodb+srv://%s:%s@%s?retryWrites=true&w=majority" % (
     MONGO_USER,

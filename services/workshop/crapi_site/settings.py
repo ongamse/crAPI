@@ -61,7 +61,33 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (comma separated, set via ALLOWED_HOSTS). The defaults
+# cover local access, the container health check, and the in-cluster/compose
+# service name used by the web proxy. A wildcard entry is ignored so requests
+# with an arbitrary Host header (DNS rebinding) are rejected.
+_DEFAULT_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    ".svc.cluster.local",
+]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
+
+# Hostnames the contact mechanic feature may call (comma separated). When
+# unset, only the host the client used to reach this API is permitted.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
@@ -99,7 +125,12 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
@@ -245,6 +276,12 @@ IDENTITY_LOGIN = "http://{}/identity/api/auth/login".format(
 IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
+
+# Outbound HTTPS certificate verification is always on. To trust a private CA,
+# set TLS_CA_BUNDLE to the path of a CA bundle (PEM); otherwise the default
+# CA store used by `requests` (certifi / REQUESTS_CA_BUNDLE) applies.
+OUTBOUND_TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
+
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(
