@@ -61,7 +61,25 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (comma separated, set via ALLOWED_HOSTS). The defaults
+# cover local access, the container health check, and the in-cluster/compose
+# service name used by the web proxy. A wildcard entry is ignored so requests
+# with an arbitrary Host header (DNS rebinding) are rejected.
+_DEFAULT_ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+    ".svc.cluster.local",
+]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", ",".join(_DEFAULT_ALLOWED_HOSTS)
+    ).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 # Hostnames the contact mechanic feature may call (comma separated). When
 # unset, only the host the client used to reach this API is permitted.
