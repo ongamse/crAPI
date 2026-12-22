@@ -17,6 +17,7 @@ package com.crapi.utils;
 import com.crapi.config.MailConfiguration;
 import com.crapi.config.MailHogConfiguration;
 import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.*;
@@ -42,8 +43,17 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      if (sendMail == null || containsControlChars(sendMail, false)) {
+        throw new AddressException("Invalid recipient address");
+      }
+      if (subject != null && containsControlChars(subject, false)) {
+        throw new MessagingException("Invalid characters in mail subject");
+      }
+      if (body != null && containsControlChars(body, true)) {
+        throw new MessagingException("Invalid characters in mail body");
+      }
+      InternetAddress[] emails = InternetAddress.parse(sendMail, true);
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,7 +79,7 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
@@ -81,5 +91,22 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /**
+   * Detects control characters that enable mail header/command injection. CR and LF are always
+   * rejected in header values; in a body only CR/LF/TAB are tolerated.
+   */
+  private static boolean containsControlChars(String value, boolean allowBodyWhitespace) {
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (allowBodyWhitespace && (c == '\r' || c == '\n' || c == '\t')) {
+        continue;
+      }
+      if (Character.isISOControl(c)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
