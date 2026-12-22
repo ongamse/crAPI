@@ -208,6 +208,23 @@ class MerchantTestCase(TestCase):
         self.assertEqual(res.status_code, 400)
         mock_get.assert_not_called()
 
+    def test_build_mechanic_api_headers(self):
+        """
+        only a clean Authorization header is forwarded; CR/LF and control
+        characters are rejected
+        :return: None
+        """
+        from crapi.merchant.views import build_mechanic_api_headers
+
+        ok = MagicMock(META={"HTTP_AUTHORIZATION": "Bearer abc.def", "HTTP_X_A": "b"})
+        self.assertEqual(
+            build_mechanic_api_headers(ok), {"Authorization": "Bearer abc.def"}
+        )
+        self.assertEqual(build_mechanic_api_headers(MagicMock(META={})), {})
+        for bad in ["Bearer a\r\nX-Evil: 1", "Bearer a\nb", "Bearer a\x00", "Bearer é"]:
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                build_mechanic_api_headers(MagicMock(META={"HTTP_AUTHORIZATION": bad}))
+
     def test_repeat_missing_request(self):
         """
         deletes repeat_request_if_failed field from contact_mechanic request body

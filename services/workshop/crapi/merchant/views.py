@@ -107,6 +107,29 @@ def validate_mechanic_api_url(url, request_host):
             raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
 
 
+AUTHORIZATION_HEADER_VALUE = re.compile(r"[\x21-\x7e]+(?: [\x21-\x7e]+)*")
+
+
+def build_mechanic_api_headers(request):
+    """
+    builds the headers forwarded to the mechanic api. Only the Authorization
+    header is forwarded and its value must be printable ascii without any
+    CR/LF or other control characters
+    :param request: incoming http request
+    :returns dict of headers to forward
+    :raises ValueError: if the Authorization header value is not safe
+    """
+    authorization = request.META.get("HTTP_AUTHORIZATION")
+    if authorization is None:
+        return {}
+    if not isinstance(authorization, str):
+        raise ValueError(messages.INVALID_AUTHORIZATION_HEADER)
+    match = AUTHORIZATION_HEADER_VALUE.fullmatch(authorization)
+    if match is None:
+        raise ValueError(messages.INVALID_AUTHORIZATION_HEADER)
+    return {"Authorization": match.group(0)}
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -164,6 +187,15 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        try:
+            forward_headers = build_mechanic_api_headers(request)
+        except ValueError as e:
+            log_error(request.path, request.data, status.HTTP_400_BAD_REQUEST, e)
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -172,7 +204,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     allow_redirects=False,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers=forward_headers,
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
