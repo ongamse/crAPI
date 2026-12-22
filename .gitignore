@@ -8,4 +8,6 @@ services/certs/
 services/tls/
 deploy/docker/tls/
 *.key
+deploy/*/keys/jwks.json
+services/identity/jwks.json
 docker-compose.local.yml
