@@ -41,6 +41,12 @@ spec:
           - containerPort: 1025
             name: smtp
             protocol: TCP
+          env:
+            - name: MH_MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: MONGO_URI
           envFrom:
             - configMapRef:
                 name: mailhog-configmap

@@ -46,6 +46,17 @@ cp "$MOUNT_DIR/deploy/vagrant/crapi.service" /etc/systemd/system/ \
     && systemctl daemon-reload \
     && systemctl enable crapi.service
 
+# Generate credentials locally (not stored in git); docker-compose reads /opt/crapi/.env
+umask 077
+cat > /opt/crapi/.env <<ENVFILE
+CRAPI_DB_PASSWORD=$(openssl rand -hex 16)
+CRAPI_MONGO_PASSWORD=$(openssl rand -hex 16)
+CRAPI_JWT_SECRET=$(openssl rand -hex 32)
+CRAPI_WORKSHOP_SECRET_KEY=$(openssl rand -hex 32)
+CRAPI_API_GATEWAY_PASSWORD=$(openssl rand -hex 16)
+ENVFILE
+umask 022
+
 # Start crAPI
 systemctl start crapi
 

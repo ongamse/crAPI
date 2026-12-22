@@ -15,7 +15,12 @@
 """
 contains all the views related to Merchant
 """
+import ipaddress
 import logging
+import re
+import socket
+from urllib.parse import urlsplit
+
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +40,94 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+MECHANIC_API_DEFAULT_PATH = re.compile(r"^/(workshop/)?api/mechanic/receive_report/?$")
+
+
+def _is_blocked_ip(ip):
+    """
+    True for addresses the mechanic api must never point at
+    (link-local / cloud metadata, unspecified, multicast, reserved)
+    """
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return (
+        ip.is_link_local
+        or ip.is_unspecified
+        or ip.is_multicast
+        or ip.is_reserved
+    )
+
+
+def validate_mechanic_api_url(url, request_host):
+    """
+    validates the destination url of the contact mechanic feature
+    :param url: user supplied mechanic_api url
+    :param request_host: host[:port] the incoming request was received on
+    :raises ValueError: if the url is malformed or not an allowed destination
+    :raises OSError: if the host cannot be resolved
+    """
+    if not isinstance(url, str):
+        raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+    if parts.username is not None or parts.password is not None:
+        raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+    hostname = (parts.hostname or "").lower()
+    if not hostname:
+        raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+    port = parts.port  # raises ValueError on an invalid port
+    default_port = 443 if parts.scheme == "https" else 80
+
+    allowed_hosts = list(getattr(settings, "MECHANIC_API_ALLOWED_HOSTS", []))
+    if not allowed_hosts:
+        # Only the application's own mechanic report endpoint is allowed.
+        allowed_hosts = [str(request_host).lower()]
+        if not MECHANIC_API_DEFAULT_PATH.match(parts.path):
+            raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+    host_allowed = False
+    for entry in allowed_hosts:
+        entry_parts = urlsplit("//" + entry)
+        try:
+            entry_port = entry_parts.port
+        except ValueError:
+            continue
+        if entry_parts.hostname != hostname:
+            continue
+        if (entry_port or default_port) == (port or default_port):
+            host_allowed = True
+            break
+    if not host_allowed:
+        raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+
+    for info in socket.getaddrinfo(hostname, port or default_port):
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if _is_blocked_ip(ip):
+            raise ValueError(messages.MECHANIC_API_NOT_ALLOWED)
+
+
+AUTHORIZATION_HEADER_VALUE = re.compile(r"[\x21-\x7e]+(?: [\x21-\x7e]+)*")
+
+
+def build_mechanic_api_headers(request):
+    """
+    builds the headers forwarded to the mechanic api. Only the Authorization
+    header is forwarded and its value must be printable ascii without any
+    CR/LF or other control characters
+    :param request: incoming http request
+    :returns dict of headers to forward
+    :raises ValueError: if the Authorization header value is not safe
+    """
+    authorization = request.META.get("HTTP_AUTHORIZATION")
+    if authorization is None:
+        return {}
+    if not isinstance(authorization, str):
+        raise ValueError(messages.INVALID_AUTHORIZATION_HEADER)
+    match = AUTHORIZATION_HEADER_VALUE.fullmatch(authorization)
+    if match is None:
+        raise ValueError(messages.INVALID_AUTHORIZATION_HEADER)
+    return {"Authorization": match.group(0)}
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +172,39 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = request_data["mechanic_api"]
+        try:
+            validate_mechanic_api_url(request_url, request.get_host())
+        except ValueError as e:
+            log_error(request.path, request.data, status.HTTP_400_BAD_REQUEST, e)
+            return Response(
+                {"message": messages.MECHANIC_API_NOT_ALLOWED},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except OSError:
+            return Response(
+                {"message": messages.COULD_NOT_CONNECT},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            forward_headers = build_mechanic_api_headers(request)
+        except ValueError as e:
+            log_error(request.path, request.data, status.HTTP_400_BAD_REQUEST, e)
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
+                    allow_redirects=False,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers=forward_headers,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

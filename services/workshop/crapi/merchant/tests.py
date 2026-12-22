@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -140,14 +140,90 @@ class MerchantTestCase(TestCase):
         should get a valid response from mechanic_api
         :return: None
         """
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
         )
+        mock_response = MagicMock(status_code=200, text="<title>Google</title>")
+        mock_response.json.side_effect = ValueError
+        with patch(
+            "crapi.merchant.views.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("10.0.0.5", 80))],
+        ), patch(
+            "crapi.merchant.views.requests.get", return_value=mock_response
+        ) as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
+        self.assertFalse(mock_get.call_args.kwargs["allow_redirects"])
+
+    def test_mechanic_api_ssrf_blocked(self):
+        """
+        mechanic_api pointing at metadata / other hosts / other schemes
+        should be rejected without any outbound request
+        :return: None
+        """
+        blocked_urls = [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://testserver@evil.example.com/workshop/api/mechanic/receive_report",
+            "http://evil.example.com/workshop/api/mechanic/receive_report",
+            "http://testserver/some/other/path",
+            "file:///etc/passwd",
+            "gopher://testserver/",
+        ]
+        for url in blocked_urls:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+            self.assertEqual(res.status_code, 400, url)
+            mock_get.assert_not_called()
+
+    def test_mechanic_api_resolving_to_link_local_blocked(self):
+        """
+        an allowed host name that resolves to a link-local address is rejected
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
+        )
+        with patch(
+            "crapi.merchant.views.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("169.254.169.254", 80))],
+        ), patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(res.status_code, 400)
+        mock_get.assert_not_called()
+
+    def test_build_mechanic_api_headers(self):
+        """
+        only a clean Authorization header is forwarded; CR/LF and control
+        characters are rejected
+        :return: None
+        """
+        from crapi.merchant.views import build_mechanic_api_headers
+
+        ok = MagicMock(META={"HTTP_AUTHORIZATION": "Bearer abc.def", "HTTP_X_A": "b"})
+        self.assertEqual(
+            build_mechanic_api_headers(ok), {"Authorization": "Bearer abc.def"}
+        )
+        self.assertEqual(build_mechanic_api_headers(MagicMock(META={})), {})
+        for bad in ["Bearer a\r\nX-Evil: 1", "Bearer a\nb", "Bearer a\x00", "Bearer é"]:
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                build_mechanic_api_headers(MagicMock(META={"HTTP_AUTHORIZATION": bad}))
 
     def test_repeat_missing_request(self):
         """
@@ -156,12 +232,21 @@ class MerchantTestCase(TestCase):
         :return: None
         """
         del self.contact_mechanic_request_body["repeat_request_if_failed"]
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
         )
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = {}
+        with patch(
+            "crapi.merchant.views.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("10.0.0.5", 80))],
+        ), patch("crapi.merchant.views.requests.get", return_value=mock_response):
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
 
     def test_receive_report_and_get_report(self):

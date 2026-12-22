@@ -156,6 +156,14 @@ jobs:
       - name: Show all images built
         run: docker images
 
+      - name: Generate throwaway CI credentials
+        run: |
+          for v in CRAPI_DB_PASSWORD CRAPI_MONGO_PASSWORD CRAPI_JWT_SECRET CRAPI_WORKSHOP_SECRET_KEY CRAPI_API_GATEWAY_PASSWORD; do
+            val="$(openssl rand -hex 16)"
+            echo "::add-mask::${val}"
+            echo "${v}=${val}" >> "$GITHUB_ENV"
+          done
+
       - name: Env seen
         run: env
 
@@ -215,6 +223,14 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+
+      - name: Generate throwaway CI credentials
+        run: |
+          for v in CRAPI_DB_PASSWORD CRAPI_MONGO_PASSWORD CRAPI_JWT_SECRET CRAPI_WORKSHOP_SECRET_KEY CRAPI_API_GATEWAY_PASSWORD; do
+            val="$(openssl rand -hex 16)"
+            echo "::add-mask::${val}"
+            echo "${v}=${val}" >> "$GITHUB_ENV"
+          done
 
       - name: Start the database
         run: docker compose -f services/docker-database.yml up -d

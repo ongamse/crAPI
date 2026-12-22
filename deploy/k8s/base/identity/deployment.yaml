@@ -27,12 +27,28 @@ spec:
         - name: crapi-identity
           image: crapi/crapi-identity:latest
           volumeMounts:
-            - mountPath: "/.keys"
+            - mountPath: "/app/keys"
               name: jwt-key-secret
               readOnly: true
           imagePullPolicy: Always
           ports:
           - containerPort: 8080
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: POSTGRES_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: JWT_SECRET
+            - name: API_GATEWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-credentials
+                  key: API_GATEWAY_PASSWORD
           envFrom:
               - configMapRef:
                   name: crapi-identity-configmap

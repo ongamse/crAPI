@@ -49,6 +49,12 @@ spec:
           - containerPort: {{ .Values.mailhog.smtpPort }}
             name: smtp
             protocol: TCP
+          env:
+            - name: MH_MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.secretName }}
+                  key: MONGO_URI
           envFrom:
             - configMapRef:
                 name: {{ .Values.mailhog.config.name }}

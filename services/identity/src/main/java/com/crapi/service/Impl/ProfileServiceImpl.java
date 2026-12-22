@@ -18,6 +18,7 @@ import com.crapi.constant.UserMessage;
 import com.crapi.entity.ProfileVideo;
 import com.crapi.entity.User;
 import com.crapi.entity.UserDetails;
+import com.crapi.enums.ERole;
 import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.exception.IOExceptionHandler;
 import com.crapi.model.CRAPIResponse;
@@ -133,18 +134,20 @@ public class ProfileServiceImpl implements ProfileService {
   }
 
   /**
+   * @param videoId id of the profile video to update, must belong to the token user
    * @param videoForm
    * @param request getting jwt token for user from request header
    * @return its change user profile object and return success message.
    */
   @Transactional
   @Override
-  public ProfileVideo updateProfileVideo(VideoForm videoForm, HttpServletRequest request) {
+  public ProfileVideo updateProfileVideo(
+      Long videoId, VideoForm videoForm, HttpServletRequest request) {
     User user;
     ProfileVideo profileVideo;
     user = userService.getUserFromToken(request);
     profileVideo = profileVideoRepository.findByUser_id(user.getId());
-    if (profileVideo != null) {
+    if (profileVideo != null && isSameVideo(profileVideo, videoId)) {
       profileVideo.setVideo_name(videoForm.getVideoName());
       profileVideo.setConversion_params(
           (videoForm.getConversion_params() != null
@@ -164,10 +167,9 @@ public class ProfileServiceImpl implements ProfileService {
   @Transactional
   @Override
   public CRAPIResponse deleteProfileVideo(Long videoId, HttpServletRequest request) {
-    Optional<ProfileVideo> optionalProfileVideo;
-    ProfileVideo profileVideo;
-    optionalProfileVideo = profileVideoRepository.findById(videoId);
-    if (optionalProfileVideo.isPresent()) {
+    User user = userService.getUserFromToken(request);
+    ProfileVideo profileVideo = profileVideoRepository.findByUser_id(user.getId());
+    if (profileVideo != null && isSameVideo(profileVideo, videoId)) {
       return new CRAPIResponse(UserMessage.THIS_IS_ADMIN_FUNCTION, 403);
     }
     throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE, 404);
@@ -181,17 +183,27 @@ public class ProfileServiceImpl implements ProfileService {
   @Transactional
   @Override
   public CRAPIResponse deleteAdminProfileVideo(Long videoId, HttpServletRequest request) {
-    Optional<ProfileVideo> optionalProfileVideo;
-    ProfileVideo profileVideo;
-    optionalProfileVideo = profileVideoRepository.findById(videoId);
+    ProfileVideo profileVideo = null;
     User user = userService.getUserFromToken(request);
-    if (optionalProfileVideo.isPresent()) {
-      profileVideo = optionalProfileVideo.get();
+    if (user.getRole() == ERole.ROLE_ADMIN) {
+      profileVideo = profileVideoRepository.findById(videoId).orElse(null);
+    } else {
+      // Non-admin callers may only touch their own video; anything else is reported as not found.
+      ProfileVideo ownVideo = profileVideoRepository.findByUser_id(user.getId());
+      if (ownVideo != null && isSameVideo(ownVideo, videoId)) {
+        profileVideo = ownVideo;
+      }
+    }
+    if (profileVideo != null) {
       profileVideo.setUser(null);
       profileVideoRepository.delete(profileVideo);
       return new CRAPIResponse(UserMessage.VIDEO_DELETED_SUCCESS_MESSAGE, 200);
     }
     throw new CRAPIExceptionHandler(UserMessage.SORRY_DIDNT_GET_PROFILE, 404);
+  }
+
+  private static boolean isSameVideo(ProfileVideo profileVideo, Long videoId) {
+    return videoId != null && profileVideo.getId() == videoId.longValue();
   }
 
   /**
@@ -219,7 +231,13 @@ public class ProfileServiceImpl implements ProfileService {
     try {
       if (xForwardedHost == null) {
         if (videoId != null && videoId > 0) {
-          Optional<ProfileVideo> optionalProfileVideo = profileVideoRepository.findById(videoId);
+          // Only the owner of the video may trigger its conversion.
+          User user = userService.getUserFromToken(request);
+          ProfileVideo ownVideo = profileVideoRepository.findByUser_id(user.getId());
+          Optional<ProfileVideo> optionalProfileVideo =
+              (ownVideo != null && isSameVideo(ownVideo, videoId))
+                  ? Optional.of(ownVideo)
+                  : Optional.empty();
           if (optionalProfileVideo.isPresent() && !enable_shell_injection) {
             profileVideo = optionalProfileVideo.get();
             if (ProfileValidator.checkContains(profileVideo.getConversion_params())) {
