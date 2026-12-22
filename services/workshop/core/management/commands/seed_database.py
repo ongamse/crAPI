@@ -63,6 +63,7 @@ def create_mechanics():
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
+            # Published demo mechanic account seeded for the lab; not a deployment secret
             "password": "Admin1@#",
             "mechanic_code": "TRAC_JHN",
         },

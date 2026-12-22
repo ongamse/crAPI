@@ -2,13 +2,20 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
+# Credentials are never stored in this chart. Supply them at install time, e.g.
+#   --set credentials.postgresPassword=$(openssl rand -hex 16) ...
+credentials:
+  secretName: crapi-credentials
+  postgresPassword: ""
+  mongoPassword: ""
+  jwtSecret: ""
+  workshopSecretKey: ""
+  apiGatewayPassword: ""
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
 tlsEnabled: false
 jwtExpiration: 604800000
 openAIApiKey: ""
@@ -74,6 +81,7 @@ identity:
     smtpStartTLS: true
     keyStoreType: PKCS12
     keyStore: classpath:certs/server.p12
+    # Passphrase of the demo keystore bundled in the identity image (classpath:certs/server.p12); not a deployment secret
     keyStorePassword: passw0rd
     keyPassword: passw0rd
     keyAlias: identity
@@ -125,7 +133,6 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     filesLimit: 1000
   deploymentLabels:
     app: crapi-workshop
@@ -151,10 +158,10 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
+    # Demo admin account seeded by crAPI identity (TestUsers.java); published credential, not a deployment secret
     apiPassword: Admin!123
     openapiSpec: /app/resources/crapi-openapi-spec.json
   storage:
@@ -233,9 +240,7 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -278,7 +283,6 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
     postgresDbName: crapi
   storage:
     # type: "manual"
