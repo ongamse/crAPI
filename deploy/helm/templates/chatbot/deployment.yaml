@@ -45,6 +45,12 @@ spec:
           args:
             - "service"
             - {{ .Values.chromadb.service.name | quote }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ required "tlsKeySecret.name is required when tlsEnabled=true (Secret with key server.key)" .Values.tlsKeySecret.name }}
+      {{- end }}
       containers:
         - name: {{ .Values.chatbot.name }}
           image: {{ .Values.chatbot.image }}:{{ .Chart.AppVersion }}
@@ -62,6 +68,12 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.credentials.secretName }}
                   key: MONGO_PASSWORD
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - mountPath: "/app/tls"
+              name: tls-key
+              readOnly: true
+          {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.chatbot.config.name }}

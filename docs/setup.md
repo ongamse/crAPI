@@ -28,6 +28,8 @@ CRAPI_WORKSHOP_SECRET_KEY=
 CRAPI_API_GATEWAY_PASSWORD=
 ```
 
+When `TLS_ENABLED=true` (the default in `deploy/docker/.env`), the TLS private key is no longer baked into the images. Generate or provide your own key and certificate (for example with `services/gencert.sh`), place `server.key` in `deploy/docker/tls/` (or point `TLS_KEY_DIR` at another directory); it is mounted read-only at `/app/tls/server.key` in the web, community, workshop and chatbot containers. For Helm, create a Secret with a `server.key` entry (`kubectl create secret generic crapi-tls-key --from-file=server.key=./server.key`) and set `tlsKeySecret.name`. Services refuse to start with TLS enabled if the key is missing. Never commit the key.
+
 The same variables are required by `services/docker-database.yml` and by the local `.env` files under `services/identity`, `services/workshop` and `services/chatbot`.
 
 #### Start crAPI
