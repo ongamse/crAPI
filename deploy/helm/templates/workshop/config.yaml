@@ -21,3 +21,4 @@ data:
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     TLS_KEY: /app/tls/server.key
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
+    ALLOWED_HOSTS: {{ .Values.workshop.service.name | quote }}
