@@ -43,6 +43,14 @@ def get_env_value(env_variable):
 
 FILES_LIMIT = int(os.environ.get("FILES_LIMIT", 1000))
 
+# Comma separated host[:port] values the contact mechanic feature may call.
+# When empty, only the host the request was received on is allowed.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
