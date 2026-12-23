@@ -36,9 +36,12 @@ RUN pip install wheel && pip wheel . --wheel-dir /app/wheels
 FROM python:3.11-alpine
 COPY --from=build /app /app
 WORKDIR /app
-RUN apk update && apk add --no-cache postgresql-libs curl
+RUN apk update && apk add --no-cache postgresql-libs curl openssl
 RUN pip install --no-index --find-links=/app/wheels -r requirements.txt
 COPY ./certs /app/certs
+# The TLS private key is not committed; generate a self-signed pair at build time unless one was supplied (see services/gencert.sh)
+RUN [ -f /app/certs/server.key ] || openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+    -keyout /app/certs/server.key -out /app/certs/server.crt -subj "/CN=workshop"
 COPY health.sh /app/health.sh
 ARG SERVER_PORT
 EXPOSE ${SERVER_PORT}

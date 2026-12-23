@@ -33,9 +33,12 @@ FROM alpine:3
 
 # go
 WORKDIR /app
-RUN apk update && apk add --no-cache curl
+RUN apk update && apk add --no-cache curl openssl
 COPY --from=builder /dist/main /app/main
 COPY certs /app/certs
+# The TLS private key is not committed; generate a self-signed pair at build time unless one was supplied (see services/gencert.sh)
+RUN [ -f /app/certs/server.key ] || openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+    -keyout /app/certs/server.key -out /app/certs/server.crt -subj "/CN=community"
 COPY health.sh /app/health.sh
 RUN ls -al /app
 

@@ -26,7 +26,7 @@ RUN ls /app/build
 
 # Main Image
 FROM openresty/openresty:alpine
-RUN apk add gettext curl
+RUN apk add gettext curl openssl
 # React
 RUN rm /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build /usr/share/nginx/html
@@ -35,6 +35,9 @@ COPY ./nginx.conf.template /etc/nginx/conf.d/default.conf.template
 COPY ./nginx.ssl.conf.template /etc/nginx/conf.d/default.ssl.conf.template
 RUN mkdir -p /app
 COPY ./certs /app/certs
+# The TLS private key is not committed; generate a self-signed pair at build time unless one was supplied (see services/gencert.sh)
+RUN [ -f /app/certs/server.key ] || openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+    -keyout /app/certs/server.key -out /app/certs/server.crt -subj "/CN=web"
 RUN echo "daemon off;" >> /usr/local/openresty/nginx/conf/nginx.conf
 EXPOSE 80
 EXPOSE 443

@@ -3,9 +3,18 @@ import asyncio
 from langchain_community.utilities.sql_database import SQLDatabase
 from motor.motor_asyncio import AsyncIOMotorClient
 
-from .dbconnections import MONGO_CONNECTION_URI, POSTGRES_URI
+from .dbconnections import (
+    MONGO_CONNECTION_URI,
+    MONGO_PASSWORD,
+    MONGO_USER,
+    POSTGRES_URI,
+)
 
-mongo_client = AsyncIOMotorClient(MONGO_CONNECTION_URI)
+mongo_client = AsyncIOMotorClient(
+    MONGO_CONNECTION_URI,
+    username=MONGO_USER,
+    password=MONGO_PASSWORD,
+)
 db = mongo_client.chatgpt
 postgresdb = SQLDatabase.from_uri(POSTGRES_URI)
 

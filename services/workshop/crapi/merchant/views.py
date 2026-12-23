@@ -15,7 +15,11 @@
 """
 contains all the views related to Merchant
 """
+import ipaddress
 import logging
+import re
+import socket
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +39,57 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+ALLOWED_MECHANIC_API_SCHEMES = ("http", "https")
+# Cloud metadata endpoints that are not covered by the link-local checks
+BLOCKED_METADATA_ADDRESSES = (
+    ipaddress.ip_address("100.100.100.200"),
+    ipaddress.ip_address("fd00:ec2::254"),
+)
+# "Bearer " followed by token characters only (JWT / base64url style)
+BEARER_AUTHORIZATION_PATTERN = re.compile(r"Bearer [A-Za-z0-9\-._~+/=@]+")
+
+
+def is_safe_mechanic_api_url(url):
+    """
+    SSRF guard for the user supplied mechanic_api url.
+    Only http/https urls are allowed, and every address the host resolves to
+    must not be link-local (cloud metadata), unspecified, multicast, reserved
+    or a known metadata address. Loopback/private addresses stay allowed as
+    the app calls its own receive_report endpoint through this feature.
+    :param url: url to validate
+    :returns True if the url is safe to request, False otherwise
+    """
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme not in ALLOWED_MECHANIC_API_SCHEMES or not hostname:
+        return False
+    try:
+        addr_infos = socket.getaddrinfo(
+            hostname, port or (443 if parsed.scheme == "https" else 80)
+        )
+    except (socket.gaierror, UnicodeError):
+        return False
+    for addr_info in addr_infos:
+        try:
+            address = ipaddress.ip_address(addr_info[4][0].split("%")[0])
+        except ValueError:
+            return False
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        if (
+            address.is_link_local
+            or address.is_unspecified
+            or address.is_multicast
+            or address.is_reserved
+            or address in BLOCKED_METADATA_ADDRESSES
+        ):
+            return False
+    return True
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +134,37 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = serializer.validated_data["mechanic_api"]
+        if not is_safe_mechanic_api_url(request_url):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Only forward a well formed bearer token; this keeps CR/LF and other
+        # control characters out of the outbound Authorization header.
+        authorization = request.META.get("HTTP_AUTHORIZATION", "")
+        if not BEARER_AUTHORIZATION_PATTERN.fullmatch(authorization):
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers={"Authorization": authorization},
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")
