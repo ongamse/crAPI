@@ -17,6 +17,7 @@ contains all the views related to Merchant
 """
 import ipaddress
 import logging
+import re
 import socket
 from urllib.parse import urlparse
 import requests
@@ -45,6 +46,8 @@ BLOCKED_METADATA_ADDRESSES = (
     ipaddress.ip_address("100.100.100.200"),
     ipaddress.ip_address("fd00:ec2::254"),
 )
+# "Bearer " followed by token characters only (JWT / base64url style)
+BEARER_AUTHORIZATION_PATTERN = re.compile(r"Bearer [A-Za-z0-9\-._~+/=@]+")
 
 
 def is_safe_mechanic_api_url(url):
@@ -144,6 +147,15 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Only forward a well formed bearer token; this keeps CR/LF and other
+        # control characters out of the outbound Authorization header.
+        authorization = request.META.get("HTTP_AUTHORIZATION", "")
+        if not BEARER_AUTHORIZATION_PATTERN.fullmatch(authorization):
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -151,7 +163,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization},
                     verify=False,
                     allow_redirects=False,
                 )

@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -28,6 +28,7 @@ from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
+from crapi.merchant.views import ContactMechanicView
 
 
 class MerchantTestCase(TestCase):
@@ -158,6 +159,23 @@ class MerchantTestCase(TestCase):
                 mock_get.assert_not_called()
             self.assertEqual(res.status_code, 400)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_malformed_authorization_not_forwarded(self):
+        """
+        authorization header containing control characters must not be
+        forwarded to the mechanic_api
+        :return: None
+        """
+        with patch("crapi.merchant.views.is_safe_mechanic_api_url", return_value=True):
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                view = ContactMechanicView.post.__wrapped__
+                request = Mock()
+                request.data = self.contact_mechanic_request_body
+                request.path = "/workshop/api/merchant/contact_mechanic"
+                request.META = {"HTTP_AUTHORIZATION": "Bearer abc\r\nX-Injected: 1"}
+                res = view(ContactMechanicView(), request, user=self.user)
+                mock_get.assert_not_called()
+        self.assertEqual(res.status_code, 401)
 
     def test_contact_mechanic(self):
         """
