@@ -99,7 +99,15 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Cross-origin requests are denied unless origins are explicitly allowlisted
+# (comma separated) via CORS_ALLOWED_ORIGINS. The web UI is served same-origin
+# through the reverse proxy, so no cross-origin access is required by default.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
