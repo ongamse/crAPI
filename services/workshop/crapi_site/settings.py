@@ -61,7 +61,21 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (prevents DNS rebinding / Host header attacks). The
+# defaults cover local access, the health check and the in-cluster service name
+# used by the web reverse proxy (which sets Host to WORKSHOP_SERVICE). Extra
+# hosts can be supplied as a comma separated list via ALLOWED_HOSTS.
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "[::1]",
+    "crapi-workshop",
+] + [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
