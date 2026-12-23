@@ -134,6 +134,31 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_blocked_mechanic_api(self):
+        """
+        sets mechanic_api to non http(s) / metadata / link-local urls
+        should get a bad request response without any outbound request
+        :return: None
+        """
+        for blocked_url in (
+            "file:///etc/passwd",
+            "ftp://example.com/file",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[fe80::1]/",
+            "http://0.0.0.0/",
+        ):
+            self.contact_mechanic_request_body["mechanic_api"] = blocked_url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+                mock_get.assert_not_called()
+            self.assertEqual(res.status_code, 400)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
