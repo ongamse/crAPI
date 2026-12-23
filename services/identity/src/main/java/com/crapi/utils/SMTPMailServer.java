@@ -21,6 +21,7 @@ import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.*;
 import java.util.Date;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,11 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class SMTPMailServer {
+  private static final Pattern CRLF_PATTERN = Pattern.compile("[\\r\\n]+");
+
+  private static final Pattern CONTROL_CHARS_PATTERN =
+      Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]");
+
   @Autowired MailConfiguration mailConfiguration;
 
   @Autowired MailHogConfiguration mailhogConfiguration;
@@ -38,6 +44,14 @@ public class SMTPMailServer {
    * @param subject send mail to given email with dynamic subject and body
    */
   public void sendMail(String sendMail, String body, String subject) {
+    if (sendMail == null || CRLF_PATTERN.matcher(sendMail).find()) {
+      log.error("Refusing to send mail: recipient is missing or contains line break characters");
+      return;
+    }
+    // Header values must never carry CR/LF (mail header injection); body keeps its line breaks
+    // but loses other control characters.
+    subject = subject == null ? "" : CRLF_PATTERN.matcher(subject).replaceAll(" ").trim();
+    body = body == null ? "" : CONTROL_CHARS_PATTERN.matcher(body).replaceAll("");
     String mhogDomain = mailhogConfiguration.getDomain();
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
