@@ -6,9 +6,9 @@ MONGO_HOST = os.environ.get("MONGO_DB_HOST", "mongodb")
 MONGO_PORT = os.environ.get("MONGO_DB_PORT", "27017")
 MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "crapi")
 
-MONGO_CONNECTION_URI = "mongodb://%s:%s@%s:%s/?directConnection=true" % (
-    MONGO_USER,
-    MONGO_PASSWORD,
+# Credentials are intentionally not embedded in the URI; pass MONGO_USER and
+# MONGO_PASSWORD to the client separately (see extensions.py).
+MONGO_CONNECTION_URI = "mongodb://%s:%s/?directConnection=true" % (
     MONGO_HOST,
     MONGO_PORT,
 )
