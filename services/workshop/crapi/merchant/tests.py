@@ -28,6 +28,7 @@ from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
+from crapi.merchant.views import get_safe_authorization_header
 
 
 class MerchantTestCase(TestCase):
@@ -161,6 +162,27 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400, url)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
             mock_get.assert_not_called()
+
+    def test_unsafe_authorization_header_rejected(self):
+        """
+        gives Authorization headers containing control characters or spaces
+        should not produce a header value to forward to the mechanic api
+        :return: None
+        """
+        for header in [
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc def",
+            "Bearer ",
+            "Basic abc",
+            None,
+        ]:
+            request = Mock(META={"HTTP_AUTHORIZATION": header})
+            self.assertIsNone(get_safe_authorization_header(request), repr(header))
+        request = Mock(META={"HTTP_AUTHORIZATION": "Bearer abc.def-123_="})
+        self.assertEqual(
+            get_safe_authorization_header(request), "Bearer abc.def-123_="
+        )
 
     def test_contact_mechanic(self):
         """

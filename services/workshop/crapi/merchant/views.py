@@ -16,6 +16,7 @@
 contains all the views related to Merchant
 """
 import logging
+import re
 import requests
 from urllib.parse import urlparse
 from requests.exceptions import MissingSchema, InvalidURL
@@ -36,6 +37,8 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+_BEARER_HEADER_RE = re.compile(r"Bearer ([\x21-\x7e]+)")
 
 
 def is_allowed_mechanic_api(url):
@@ -60,6 +63,23 @@ def is_allowed_mechanic_api(url):
     if hostname in allowed_hosts:
         return True
     return port is not None and f"{hostname}:{port}" in allowed_hosts
+
+
+def get_safe_authorization_header(request):
+    """
+    returns the Authorization header of the request rebuilt from a bearer
+    token made only of visible ASCII characters, so that CR/LF or other
+    control characters can never be forwarded in an outgoing http header
+    :param request: http request carrying the Authorization header
+    :returns "Bearer <token>" string, or None if the header is not safe
+    """
+    header = request.META.get("HTTP_AUTHORIZATION")
+    if not isinstance(header, str):
+        return None
+    match = _BEARER_HEADER_RE.fullmatch(header)
+    if not match:
+        return None
+    return "Bearer " + match.group(1)
 
 
 class ContactMechanicView(APIView):
@@ -117,6 +137,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        auth_header = get_safe_authorization_header(request)
+        if auth_header is None:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_401_UNAUTHORIZED,
+                messages.INVALID_TOKEN,
+            )
+            return Response(
+                {"message": messages.INVALID_TOKEN},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -124,7 +157,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": auth_header},
                     verify=False,
                     allow_redirects=False,
                 )
