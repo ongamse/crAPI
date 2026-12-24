@@ -64,6 +64,17 @@ if LOG_LEVEL == "DEBUG":
 ALLOWED_HOSTS = ["*"]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+
+# Hosts (host or host:port, comma separated) that the contact mechanic feature
+# is allowed to call. Set MECHANIC_API_ALLOWED_HOSTS to the public host of the
+# web service (e.g. "crapi.example.com:8888") when it is not served on localhost.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS", "localhost,127.0.0.1"
+    ).split(",")
+    if host.strip()
+]
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
 
