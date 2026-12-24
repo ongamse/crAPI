@@ -16,6 +16,8 @@
 Configuration for crapi application
 """
 import django
+import os
+import secrets
 import sys
 import time
 from django.apps import AppConfig
@@ -58,19 +60,25 @@ def create_mechanics():
     from crapi.user.models import User, UserDetails
     from crapi.mechanic.models import Mechanic
 
+    # Seeded mechanic password comes from the environment. When it is not set a
+    # random one is generated, so the seeded mechanic accounts are not usable
+    # until the operator supplies SEED_MECHANIC_PASSWORD.
+    mechanic_password = os.environ.get(
+        "SEED_MECHANIC_PASSWORD"
+    ) or secrets.token_urlsafe(16)
     mechanic_details_all = [
         {
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": mechanic_password,
             "mechanic_code": "TRAC_JHN",
         },
         {
             "name": "James",
             "email": "james@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": mechanic_password,
             "mechanic_code": "TRAC_JME",
         },
     ]
@@ -217,7 +225,7 @@ def ping_identity_server():
         headers = {
             "Accept": "*/*",
         }
-        request = requests.get(identity_health_url, headers, verify=False)
+        request = requests.get(identity_health_url, headers)
         if request.status_code == 200:
             return True
         else:

@@ -22,6 +22,10 @@ else
     export NGINX_TEMPLATE=/etc/nginx/conf.d/default.conf.template
 fi
 ls -al /app/certs
+if [ ! -f /app/certs/server.key ]; then
+    echo "ERROR: TLS private key /app/certs/server.key not found. Mount it at runtime (docker volume / Kubernetes secret); it is not shipped in the image." >&2
+    exit 1
+fi
 env
 envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
 openresty

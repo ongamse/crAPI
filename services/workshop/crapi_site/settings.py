@@ -61,11 +61,31 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (comma separated, no scheme or port).
+# Wildcards are never accepted; override with ALLOWED_HOSTS. The default covers
+# local/dev access and the in-cluster service name used by the web proxy.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],crapi-workshop"
+    ).split(",")
+    if host.strip() and "*" not in host
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
+
+# Hosts (host or host:port, comma separated) that the contact mechanic feature
+# is allowed to call. Set MECHANIC_API_ALLOWED_HOSTS to the public host of the
+# web service (e.g. "crapi.example.com:8888") when it is not served on localhost.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get(
+        "MECHANIC_API_ALLOWED_HOSTS", "localhost,127.0.0.1"
+    ).split(",")
+    if host.strip()
+]
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +119,17 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Explicit CORS origin allowlist (comma separated, scheme://host[:port]).
+# Wildcards are never accepted; override with CORS_ALLOWED_ORIGINS.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://127.0.0.1:8888,https://127.0.0.1:8443",
+    ).split(",")
+    if origin.strip() and "*" not in origin
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 

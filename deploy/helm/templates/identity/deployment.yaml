@@ -47,6 +47,10 @@ spec:
               readOnly: true
           ports:
           - containerPort: {{ .Values.identity.port }}
+          env:
+            {{- include "crapi.secretEnv" (list "DB_PASSWORD" "DB_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "JWT_SECRET" "JWT_SECRET" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "API_GATEWAY_PASSWORD" "API_GATEWAY_PASSWORD" $) | nindent 12 }}
           envFrom:
               - configMapRef:
                   name: {{ .Values.identity.config.name }}

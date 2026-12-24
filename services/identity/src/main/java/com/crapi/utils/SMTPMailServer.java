@@ -42,6 +42,10 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      // Reject CR/LF in recipients and strip them from the subject to prevent mail header
+      // injection (CWE-93 / CWE-159).
+      sendMail = requireNoLineBreaks(sendMail);
+      subject = stripLineBreaks(subject);
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
       InternetAddress[] emails = InternetAddress.parse(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
@@ -81,5 +85,16 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  private static String requireNoLineBreaks(String value) throws AddressException {
+    if (value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0)) {
+      throw new AddressException("Line break characters are not allowed in e-mail addresses");
+    }
+    return value;
+  }
+
+  private static String stripLineBreaks(String value) {
+    return value == null ? null : value.replaceAll("[\\r\\n]+", " ");
   }
 }

@@ -1,7 +1,9 @@
 Setup | crAPI
 =============
 
-> **Note**: Custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`
+> **Note**: A custom jwks key can be passed by adding a *jwks.json* file in *keys* folder in each deployment folder such as `/deploy/docker/keys`. No signing key is committed to the repository; if none is supplied the identity service generates an ephemeral key at startup (tokens become invalid after a restart). Do not commit your *jwks.json*.
+
+> **Credentials:** no passwords or secrets are committed. Before starting crAPI export `DB_PASSWORD`, `MONGO_DB_PASSWORD`, `JWT_SECRET`, `SECRET_KEY`, `API_GATEWAY_PASSWORD` and `SEED_MECHANIC_PASSWORD` (or put them in an untracked `.env` file next to `docker-compose.yml`). For Kubernetes, `deploy/k8s/base/deploy.sh` creates the `crapi-credentials` Secret from the same variables; for Helm pass them with `--set credentials.*` (see `deploy/helm/values.yaml`). Existing database volumes keep the password they were created with.
 
 ## Docker and docker compose
 

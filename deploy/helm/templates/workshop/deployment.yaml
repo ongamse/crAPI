@@ -35,12 +35,25 @@ spec:
             - "service"
             - {{ .Values.community.service.name | quote }}
       {{- end }}
+      {{- if .Values.tlsEnabled }}
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ default "crapi-tls-key" .Values.tlsKeySecret }}
+            defaultMode: 0400
+      {{- end }}
       containers:
         - name: {{ .Values.workshop.name }}
           image: {{ .Values.workshop.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.workshop.port }}
+          env:
+            {{- include "crapi.secretEnv" (list "DB_PASSWORD" "DB_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "MONGO_DB_PASSWORD" "MONGO_DB_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "SECRET_KEY" "SECRET_KEY" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "API_GATEWAY_PASSWORD" "API_GATEWAY_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "SEED_MECHANIC_PASSWORD" "SEED_MECHANIC_PASSWORD" $) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.workshop.config.name }}
@@ -53,3 +66,10 @@ spec:
               port: {{ .Values.workshop.port }}
             initialDelaySeconds: 15
             periodSeconds: 10
+          {{- if .Values.tlsEnabled }}
+          volumeMounts:
+            - name: tls-key
+              mountPath: /app/certs/server.key
+              subPath: server.key
+              readOnly: true
+          {{- end }}
