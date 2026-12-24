@@ -110,6 +110,7 @@ public class UserMessage {
   public static final String CUSTOM_IO_EXCEPTION = "com.crapi.exception: IO Exception";
   public static final String CUSTOM_IO_EXCEPTION_UNABLE_TO_CREATE_VEHICLE =
       "Sorry! Unable to create the vehicle";
+  // Not a credential: base64-encoded, intentionally public challenge response message.
   public static final String CONVERSION_VIDEO_OK =
       "V09XLiBMb29rIGF0IHlvdS4gQ29tYmluaW5nIE1hc3MgQXNzaWdubWVudCBh"
           + "bmQgU1NSRiB0byBleHBsb2l0IGEgaGlkZGVuIFNoZWxsIEluamVjdGlvbi4K"

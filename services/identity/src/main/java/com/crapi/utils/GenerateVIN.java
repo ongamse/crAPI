@@ -18,6 +18,7 @@ import java.util.Random;
 
 public class GenerateVIN {
 
+  // Not a credential: VIN character alphabet.
   static String charsequence = "ABCDEFGHJKLMNPRSTUVWXYZ"; // I, O, Q are excluded
   static String num = "0123456789";
   String vin = "";

@@ -15,6 +15,7 @@
 package com.crapi.utils;
 
 public class EmailTokenGenerator {
+  // Not a credential: character alphabet used to build random tokens.
   static String charsequence = "abcdefghijklmnopqrstuvwxzABCDEFGHIJKLMNOPQRSTUVWXYZ";
   static String num = "0123456789";
 

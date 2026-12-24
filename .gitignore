@@ -12,3 +12,6 @@ services/*/certs/server.key
 services/gateway-service/server.key
 services/identity/src/main/resources/certs/server.key
 deploy/docker/tls/
+# JWKS signing keys must be supplied at runtime, never committed
+deploy/*/keys/jwks.json
+services/identity/jwks.json
