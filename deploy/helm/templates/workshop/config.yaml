@@ -23,4 +23,5 @@ data:
     API_GATEWAY_URL: {{ if .Values.apiGatewayServiceInstall }}"https://{{ .Values.apiGatewayService.service.name }}"{{ else }}{{ .Values.apiGatewayServiceUrl }}{{ end }}
     TLS_ENABLED: {{ .Values.tlsEnabled | quote }}
     FILES_LIMIT: {{ .Values.workshop.config.filesLimit | quote }}
+    ALLOWED_HOSTS: {{ .Values.workshop.config.allowedHosts | default (printf "localhost,127.0.0.1,[::1],%s" .Values.workshop.service.name) | quote }}
     CORS_ALLOWED_ORIGINS: {{ .Values.corsAllowedOrigins | quote }}

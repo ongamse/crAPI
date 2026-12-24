@@ -61,7 +61,16 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (comma separated, no scheme or port).
+# Wildcards are never accepted; override with ALLOWED_HOSTS. The default covers
+# local/dev access and the in-cluster service name used by the web proxy.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],crapi-workshop"
+    ).split(",")
+    if host.strip() and "*" not in host
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 
