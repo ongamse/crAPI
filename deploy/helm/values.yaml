@@ -10,6 +10,8 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 apiGatewayPassword:
 tlsEnabled: false
+# Comma separated list of origins (scheme://host[:port]) allowed by CORS on identity and workshop. Wildcards are not accepted.
+corsAllowedOrigins: "http://localhost:8888,https://localhost:8443,http://127.0.0.1:8888,https://127.0.0.1:8443"
 # Name of the Kubernetes Secret (key: server.key) holding the TLS private key; required when tlsEnabled is true.
 # Create it with: kubectl create secret generic crapi-tls-key --from-file=server.key=<path>
 tlsKeySecret: crapi-tls-key
