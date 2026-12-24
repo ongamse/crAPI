@@ -18,6 +18,11 @@ spec:
         release: {{ .Release.Name }}
         {{- toYaml .Values.web.podLabels | nindent 8 }}
     spec:
+      volumes:
+        - name: tls-key
+          secret:
+            secretName: {{ default "crapi-tls-key" .Values.tlsKeySecret }}
+            defaultMode: 0400
       containers:
         - name: {{ .Values.web.name }}
           image: {{ .Values.web.image }}:{{ .Chart.AppVersion }}
@@ -32,3 +37,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.web.config.name }}
+          volumeMounts:
+            - name: tls-key
+              mountPath: /app/certs/server.key
+              subPath: server.key
+              readOnly: true

@@ -10,6 +10,9 @@ apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
 apiGatewayPassword:
 tlsEnabled: false
+# Name of the Kubernetes Secret (key: server.key) holding the TLS private key; required when tlsEnabled is true.
+# Create it with: kubectl create secret generic crapi-tls-key --from-file=server.key=<path>
+tlsKeySecret: crapi-tls-key
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO

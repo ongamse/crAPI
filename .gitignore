@@ -6,3 +6,9 @@ deploy/vagrant/.vagrant
 services/chatbot/db
 services/certs/
 docker-compose.local.yml
+# TLS private keys must be supplied at runtime (env/volume/secret), never committed
+*.key
+services/*/certs/server.key
+services/gateway-service/server.key
+services/identity/src/main/resources/certs/server.key
+deploy/docker/tls/
