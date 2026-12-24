@@ -25,6 +25,8 @@ spec:
         - name: {{ .Values.apiGatewayService.name }}
           image: {{ .Values.apiGatewayService.image }}:{{ .Chart.AppVersion }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            {{- include "crapi.secretEnv" (list "API_GATEWAY_PASSWORD" "API_GATEWAY_PASSWORD" $) | nindent 12 }}
           ports:
             - containerPort: {{ .Values.apiGatewayService.port }}
           {{- if .Values.apiGatewayService.resources }}

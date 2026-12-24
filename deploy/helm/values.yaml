@@ -2,13 +2,29 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
 apiGatewayServiceUrl: https://api.mypremiumdealership.com
 apiGatewayServiceInstall: true
-apiGatewayPassword:
+# Credentials are not committed. Supply them at install time, for example:
+#   helm install crapi . --set credentials.dbPassword=... --set credentials.mongoPassword=... \
+#     --set credentials.jwtSecret=... --set credentials.workshopSecretKey=... \
+#     --set credentials.apiGatewayPassword=... --set credentials.seedMechanicPassword=...
+# or point credentialsSecret.existingSecret at a pre-created Secret holding the keys
+# DB_PASSWORD, MONGO_DB_PASSWORD, JWT_SECRET, SECRET_KEY, API_GATEWAY_PASSWORD and
+# SEED_MECHANIC_PASSWORD. Existing database volumes keep the password they were
+# initialised with.
+credentialsSecret:
+  name: crapi-credentials
+  existingSecret: ""
+credentials:
+  dbPassword: ""
+  mongoPassword: ""
+  jwtSecret: ""
+  workshopSecretKey: ""
+  apiGatewayPassword: ""
+  seedMechanicPassword: ""
 tlsEnabled: false
 # Comma separated list of origins (scheme://host[:port]) allowed by CORS on identity and workshop. Wildcards are not accepted.
 corsAllowedOrigins: "http://localhost:8888,https://localhost:8443,http://127.0.0.1:8888,https://127.0.0.1:8443"
@@ -130,7 +146,6 @@ workshop:
       app: crapi-workshop
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     filesLimit: 1000
   deploymentLabels:
     app: crapi-workshop
@@ -156,7 +171,6 @@ chatbot:
       app: crapi-chatbot
     postgresDbDriver: postgres
     mongoDbDriver: mongodb
-    secretKey: crapi
     defaultModel: gpt-4o-mini
     chromaPersistDirectory: /app/vectorstore
     apiUser: admin@example.com
@@ -238,9 +252,7 @@ mongodb:
     labels:
       app: mongodb
     mongoUser: admin
-    mongoPassword: crapisecretpassword
     mongoDbName: crapi
-    mongoUri: "admin:crapisecretpassword@mongodb:27017"
   storage: 
     # type: "manual"
     # pv:
@@ -283,7 +295,6 @@ postgresdb:
     labels:
       app: postgresdb
     postgresUser: admin
-    postgresPassword: crapisecretpassword
     postgresDbName: crapi
   storage:
     # type: "manual"

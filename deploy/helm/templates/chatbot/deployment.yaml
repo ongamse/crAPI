@@ -58,6 +58,9 @@ spec:
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.chatbot.port }}
+          env:
+            {{- include "crapi.secretEnv" (list "DB_PASSWORD" "DB_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "MONGO_DB_PASSWORD" "MONGO_DB_PASSWORD" $) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.chatbot.config.name }}

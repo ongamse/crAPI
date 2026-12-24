@@ -26,6 +26,8 @@ spec:
           args: ["-c", "max_connections=500"]
           ports:
             - containerPort: {{ .Values.postgresdb.port }}
+          env:
+            {{- include "crapi.secretEnv" (list "POSTGRES_PASSWORD" "DB_PASSWORD" $) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.postgresdb.config.name }}

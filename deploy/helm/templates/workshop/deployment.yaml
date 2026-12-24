@@ -48,6 +48,12 @@ spec:
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.workshop.port }}
+          env:
+            {{- include "crapi.secretEnv" (list "DB_PASSWORD" "DB_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "MONGO_DB_PASSWORD" "MONGO_DB_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "SECRET_KEY" "SECRET_KEY" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "API_GATEWAY_PASSWORD" "API_GATEWAY_PASSWORD" $) | nindent 12 }}
+            {{- include "crapi.secretEnv" (list "SEED_MECHANIC_PASSWORD" "SEED_MECHANIC_PASSWORD" $) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.workshop.config.name }}

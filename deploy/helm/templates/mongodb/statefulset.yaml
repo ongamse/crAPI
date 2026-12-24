@@ -25,6 +25,8 @@ spec:
           imagePullPolicy: {{ .Values.mongodb.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.mongodb.port }}
+          env:
+            {{- include "crapi.secretEnv" (list "MONGO_INITDB_ROOT_PASSWORD" "MONGO_DB_PASSWORD" $) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ .Values.mongodb.config.name }}
