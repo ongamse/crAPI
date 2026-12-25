@@ -15,14 +15,16 @@
 package com.crapi.config;
 
 import com.crapi.service.Impl.UserDetailsServiceImpl;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -31,6 +33,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
@@ -41,6 +46,9 @@ public class WebSecurityConfig {
   @Autowired UserDetailsServiceImpl userDetailsService;
 
   @Autowired JwtAuthEntryPoint jwtUnauthorizedHandler;
+
+  @Value("${cors.allowed.origins:}")
+  private String allowedOrigins;
 
   @Bean
   public JwtAuthTokenFilter authenticationJwtTokenFilter() {
@@ -96,7 +104,30 @@ public class WebSecurityConfig {
         .exceptionHandling(handling -> handling.authenticationEntryPoint(jwtUnauthorizedHandler));
     http.authenticationProvider(authenticationProvider());
     http.csrf().disable();
-    http.cors(Customizer.withDefaults());
+    http.cors(cors -> cors.configurationSource(corsConfigurationSource()));
     return http.build();
+  }
+
+  /**
+   * Restrictive CORS policy. Cross-origin requests are rejected unless the origin is listed in the
+   * comma-separated CORS_ALLOWED_ORIGINS property (env). The bundled frontend is served same-origin
+   * through the gateway and does not need CORS.
+   */
+  @Bean
+  public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration configuration = new CorsConfiguration();
+    List<String> origins = new ArrayList<>();
+    for (String origin : allowedOrigins.split(",")) {
+      if (!origin.isBlank()) {
+        origins.add(origin.trim());
+      }
+    }
+    configuration.setAllowedOrigins(origins);
+    configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+    configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+    configuration.setAllowCredentials(false);
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", configuration);
+    return source;
   }
 }
