@@ -20,6 +20,7 @@ from utils.mock_methods import (
     get_sample_user_data,
 )
 from crapi.mechanic.models import ServiceRequest, Mechanic
+from crapi.merchant.views import is_safe_header_value
 
 patch("utils.jwt.jwt_auth_required", mock_jwt_auth_required).start()
 
@@ -154,6 +155,17 @@ class MerchantTestCase(TestCase):
                 content_type="application/json"
             )
             self.assertEqual(res.status_code, 400)
+
+    def test_is_safe_header_value(self):
+        """
+        header values with CR/LF or other control characters are rejected
+        :return: None
+        """
+        self.assertTrue(is_safe_header_value(None))
+        self.assertTrue(is_safe_header_value("Bearer abc.def-ghi"))
+        self.assertFalse(is_safe_header_value("Bearer abc\r\nX-Injected: 1"))
+        self.assertFalse(is_safe_header_value("Bearer abc\nX-Injected: 1"))
+        self.assertFalse(is_safe_header_value("Bearer abc\x00"))
 
     def test_contact_mechanic(self):
         """

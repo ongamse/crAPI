@@ -96,6 +96,20 @@ def validate_mechanic_api_url(url):
             raise InvalidURL(f"Invalid URL {url!r}: host is not allowed.")
 
 
+def is_safe_header_value(value):
+    """
+    Check a value before it is forwarded in an outbound HTTP header.
+    Rejects CR/LF and any other control characters (header injection) and
+    non printable / non ASCII characters.
+    :returns True when the value is None or safe to use as a header value
+    """
+    if value is None:
+        return True
+    if not isinstance(value, str):
+        return False
+    return all(0x20 <= ord(char) < 0x7F or char == "\t" for char in value)
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -138,6 +152,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        authorization_header = request.META.get("HTTP_AUTHORIZATION")
+        if not is_safe_header_value(authorization_header):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                "Invalid Authorization header",
+            )
+            return Response(
+                {"message": "Invalid Authorization header"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             request_url = request_data["mechanic_api"]
@@ -148,7 +175,7 @@ class ContactMechanicView(APIView):
                     request_url,
                     allow_redirects=False,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization_header},
                     verify=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
