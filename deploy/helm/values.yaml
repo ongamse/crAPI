@@ -129,6 +129,8 @@ workshop:
     mongoDbDriver: mongodb
     secretKey: crapi
     filesLimit: 1000
+    # Extra comma-separated hostnames accepted in the Host header (optional)
+    allowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:

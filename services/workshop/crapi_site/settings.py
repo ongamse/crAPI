@@ -61,7 +61,22 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (prevents Host header / DNS rebinding attacks).
+# Extra hostnames can be supplied as a comma-separated list via
+# ALLOWED_HOSTS. The defaults cover local access, the container health check
+# and the in-cluster service names the gateway uses to reach this service.
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "crapi-workshop",
+    "workshop",
+    ".svc.cluster.local",
+] + [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
