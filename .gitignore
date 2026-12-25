@@ -8,3 +8,6 @@ services/certs/
 # TLS private keys are never committed; generate with services/gencert.sh or mount at runtime
 services/**/server.key
 docker-compose.local.yml
+# JWKS signing keys contain a private RSA key; supply at runtime, never commit
+deploy/*/keys/jwks.json
+services/identity/jwks.json
