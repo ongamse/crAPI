@@ -134,6 +134,27 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_mechanic_api_blocks_internal_targets(self):
+        """
+        points mechanic_api to link-local / loopback / non http(s) targets
+        should get a bad request response and no outbound request
+        :return: None
+        """
+        for url in (
+            "http://169.254.169.254/latest/meta-data/",
+            "http://127.0.0.1:8000/",
+            "http://[::1]/",
+            "file:///etc/passwd",
+        ):
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400)
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
