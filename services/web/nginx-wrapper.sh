@@ -24,5 +24,13 @@ fi
 ls -al /app/certs
 env
 envsubst '${HTTP_PROTOCOL} ${COMMUNITY_SERVICE} ${IDENTITY_SERVICE} ${WORKSHOP_SERVICE} ${CHATBOT_SERVICE} ${MAILHOG_WEB_SERVICE}' < $NGINX_TEMPLATE > /etc/nginx/conf.d/default.conf
+# The TLS private key is not shipped in the image. Mount it at runtime
+# (default /app/certs/server.key, next to server.crt). Without it, drop the
+# 443 server block (always the first one in the templates) and serve HTTP only.
+if [ ! -r /app/certs/server.key ] || [ ! -r /app/certs/server.crt ]; then
+    echo "WARNING: /app/certs/server.key or server.crt not found; HTTPS listener on 443 is disabled"
+    awk '/^server \{/ { n++ } n >= 2' /etc/nginx/conf.d/default.conf > /tmp/default.conf \
+        && mv /tmp/default.conf /etc/nginx/conf.d/default.conf
+fi
 openresty
 exec "$@"

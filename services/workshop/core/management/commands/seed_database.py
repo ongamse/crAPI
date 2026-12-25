@@ -63,6 +63,7 @@ def create_mechanics():
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
+            # Seeded demo mechanic account (documented in the Postman collection); not a deployment secret.
             "password": "Admin1@#",
             "mechanic_code": "TRAC_JHN",
         },
@@ -70,6 +71,7 @@ def create_mechanics():
             "name": "James",
             "email": "james@example.com",
             "number": "",
+            # Seeded demo mechanic account (documented in the Postman collection); not a deployment secret.
             "password": "Admin1@#",
             "mechanic_code": "TRAC_JME",
         },
@@ -217,7 +219,7 @@ def ping_identity_server():
         headers = {
             "Accept": "*/*",
         }
-        request = requests.get(identity_health_url, headers, verify=False)
+        request = requests.get(identity_health_url, headers)
         if request.status_code == 200:
             return True
         else:

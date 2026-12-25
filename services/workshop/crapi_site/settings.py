@@ -61,11 +61,28 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Host header allowlist (prevents Host header / DNS rebinding attacks).
+# Extra hostnames can be supplied as a comma-separated list via
+# ALLOWED_HOSTS. The defaults cover local access, the container health check
+# and the in-cluster service names the gateway uses to reach this service.
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "crapi-workshop",
+    "workshop",
+    ".svc.cluster.local",
+] + [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+# Vendor credential for the API gateway; supplied via environment only.
+# The previously committed value must be rotated (it remains in git history).
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +116,15 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Cross-origin access is denied unless an explicit, comma-separated allowlist
+# of trusted origins is supplied via CORS_ALLOWED_ORIGINS. The bundled web
+# frontend is served same-origin through the gateway and needs no CORS.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 

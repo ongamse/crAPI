@@ -81,7 +81,16 @@ func (server *Server) Run(addr string) {
 		if !is_key || key == "" {
 			key = "certs/server.key"
 		}
-		log.Println(srv.ListenAndServeTLS(certificate, key))
+		// The private key is not committed; it must be mounted at runtime.
+		// Fall back to plain HTTP when the certificate/key are not available.
+		_, certErr := os.Stat(certificate)
+		_, keyErr := os.Stat(key)
+		if certErr != nil || keyErr != nil {
+			log.Println("TLS certificate/key not found; starting WITHOUT TLS")
+			log.Println(srv.ListenAndServe())
+		} else {
+			log.Println(srv.ListenAndServeTLS(certificate, key))
+		}
 	} else {
 		log.Println(srv.ListenAndServe())
 	}

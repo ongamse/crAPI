@@ -51,6 +51,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Values.community.config.name }}
+          env:
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-secrets
+                  key: MONGO_DB_PASSWORD
           {{- if .Values.community.resources }}
           resources:
             {{- toYaml .Values.community.resources | nindent 12 }}
