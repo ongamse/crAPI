@@ -21,6 +21,14 @@ spec:
         envFrom:
             - configMapRef:
                 name: crapi-chatbot-configmap
+        env:
+            # Secret "crapi-mongodb-secret" must be created by the operator
+            # (not stored in git); rotate the previously committed password.
+            - name: MONGO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: crapi-mongodb-secret
+                  key: password
         resources:
           limits:
             cpu: "500m"

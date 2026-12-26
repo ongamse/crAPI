@@ -69,8 +69,8 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, validatedRecipients(sendMail));
+      msg.setSubject(requireNoLineBreaks(subject, "subject"));
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
@@ -81,5 +81,29 @@ public class SMTPMailServer {
     } catch (Exception e) {
       e.printStackTrace();
     }
+  }
+
+  /** Reject CR/LF so attacker-controlled values cannot inject additional mail headers. */
+  static String requireNoLineBreaks(String value, String fieldName) {
+    if (value == null) {
+      throw new IllegalArgumentException("Mail " + fieldName + " must not be null");
+    }
+    if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) {
+      throw new IllegalArgumentException("Mail " + fieldName + " must not contain line breaks");
+    }
+    return value;
+  }
+
+  /** Parse and strictly validate recipient addresses; rejects CR/LF and malformed addresses. */
+  static InternetAddress[] validatedRecipients(String recipients) throws AddressException {
+    requireNoLineBreaks(recipients, "recipient");
+    InternetAddress[] addresses = InternetAddress.parse(recipients, true);
+    if (addresses.length == 0) {
+      throw new AddressException("No recipient address", recipients);
+    }
+    for (InternetAddress address : addresses) {
+      address.validate();
+    }
+    return addresses;
   }
 }
