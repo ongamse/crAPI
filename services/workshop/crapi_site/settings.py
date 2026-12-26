@@ -61,7 +61,21 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit Host header allowlist (prevents DNS rebinding / Host header attacks).
+# Defaults cover local access, the health check and the in-cluster service name
+# (docker-compose / k8s / helm). Set ALLOWED_HOSTS (comma separated) to extend it.
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "0.0.0.0",
+    "crapi-workshop",
+]
+ALLOWED_HOSTS += [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 # Extra hostnames (comma separated) the contact mechanic feature may call.
 # localhost and 127.0.0.1 are always allowed.
