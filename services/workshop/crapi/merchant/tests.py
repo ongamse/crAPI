@@ -163,6 +163,32 @@ class MerchantTestCase(TestCase):
                 self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
                 mock_get.assert_not_called()
 
+    def test_contact_mechanic_rejects_header_injection(self):
+        """
+        sends an Authorization header containing CR/LF
+        should get a bad request and no outbound request should be made
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
+        )
+        injected_headers = {
+            "HTTP_AUTHORIZATION": self.user_auth_headers["HTTP_AUTHORIZATION"]
+            + "\r\nX-Injected: 1"
+        }
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **injected_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400)
+            self.assertEqual(
+                res.json()["message"], messages.INVALID_AUTHORIZATION_HEADER
+            )
+            mock_get.assert_not_called()
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic

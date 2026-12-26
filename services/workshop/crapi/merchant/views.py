@@ -17,6 +17,7 @@ contains all the views related to Merchant
 """
 import ipaddress
 import logging
+import re
 import socket
 from urllib.parse import urlparse
 import requests
@@ -84,6 +85,26 @@ def is_allowed_mechanic_api_url(url):
     return True
 
 
+# Bearer scheme followed by visible ASCII characters only (no CR/LF, spaces or
+# control characters), so the value is safe to forward as an HTTP header.
+BEARER_AUTHORIZATION_PATTERN = re.compile(r"Bearer [\x21-\x7e]+")
+
+
+def get_safe_authorization_header(request):
+    """
+    Return the Authorization header of the incoming request if it is a
+    well formed bearer token that is safe to forward, None otherwise.
+    :param request: incoming http request
+    :returns the validated header value or None
+    """
+    authorization = request.META.get("HTTP_AUTHORIZATION")
+    if isinstance(authorization, str) and BEARER_AUTHORIZATION_PATTERN.fullmatch(
+        authorization
+    ):
+        return authorization
+    return None
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -139,6 +160,19 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        authorization_header = get_safe_authorization_header(request)
+        if authorization_header is None:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -146,7 +180,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization_header},
                     verify=False,
                     allow_redirects=False,
                 )
