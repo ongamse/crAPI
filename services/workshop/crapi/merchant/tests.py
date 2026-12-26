@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -134,19 +134,57 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_disallowed_mechanic_api_urls(self):
+        """
+        gives mechanic_api urls pointing at hosts or schemes that are not allowed
+        should get a bad request and no outbound request should be made
+        :return: None
+        """
+        disallowed_urls = [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://metadata.google.internal/",
+            "http://10.0.0.5:8080/",
+            "file:///etc/passwd",
+            "ftp://localhost/",
+            "http://localhost@evil.example.com/",
+            "http://[fe80::1]/",
+            "http://0.0.0.0/",
+        ]
+        for url in disallowed_urls:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+                self.assertEqual(res.status_code, 400, url)
+                self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+                mock_get.assert_not_called()
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
         should get a valid response from mechanic_api
         :return: None
         """
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
         )
+        mock_response = MagicMock(status_code=200, text="<title>Google</title>")
+        mock_response.json.side_effect = ValueError
+        with patch(
+            "crapi.merchant.views.requests.get", return_value=mock_response
+        ) as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
+        self.assertEqual(mock_get.call_args[1]["allow_redirects"], False)
         self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
 
     def test_repeat_missing_request(self):
