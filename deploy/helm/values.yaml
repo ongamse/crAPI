@@ -2,7 +2,6 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-jwtSecret: crapi
 enableLog4j: true
 enableShellInjection: true
 imagePullPolicy: Always
@@ -127,6 +126,8 @@ workshop:
     mongoDbDriver: mongodb
     secretKey: crapi
     filesLimit: 1000
+    # Additional comma separated host names accepted in the Host header
+    extraAllowedHosts: ""
   deploymentLabels:
     app: crapi-workshop
   podLabels:

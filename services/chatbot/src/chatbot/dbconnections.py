@@ -1,14 +1,16 @@
 import os
 
 MONGO_USER = os.environ.get("MONGO_DB_USER", "admin")
-MONGO_PASSWORD = os.environ.get("MONGO_DB_PASSWORD", "crapisecretpassword")
+# Supplied via environment only (no hard-coded default). The original default
+# credential was committed to git and must be rotated.
+MONGO_PASSWORD = os.environ.get("MONGO_DB_PASSWORD")
 MONGO_HOST = os.environ.get("MONGO_DB_HOST", "mongodb")
 MONGO_PORT = os.environ.get("MONGO_DB_PORT", "27017")
 MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "crapi")
 
-MONGO_CONNECTION_URI = "mongodb://%s:%s@%s:%s/?directConnection=true" % (
-    MONGO_USER,
-    MONGO_PASSWORD,
+# Credentials are not embedded in the URI; pass MONGO_USER / MONGO_PASSWORD as
+# separate client arguments (see extensions.py).
+MONGO_CONNECTION_URI = "mongodb://%s:%s/?directConnection=true" % (
     MONGO_HOST,
     MONGO_PORT,
 )

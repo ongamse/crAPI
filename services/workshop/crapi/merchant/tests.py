@@ -134,6 +134,49 @@ class MerchantTestCase(TestCase):
         )
         self.assertNotEqual(res.status_code, 200)
 
+    def test_mechanic_api_ssrf_blocked(self):
+        """
+        sets mechanic_api to metadata / non http(s) urls
+        should get a bad request and no outgoing request
+        :return: None
+        """
+        for bad_url in [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[::ffff:169.254.169.254]/",
+            "http://0.0.0.0/",
+            "file:///etc/passwd",
+            "ftp://example.com/",
+            "http://user:pass@example.com/",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = bad_url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+                mock_get.assert_not_called()
+            self.assertEqual(res.status_code, 400, bad_url)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_mechanic_api_auth_header_injection_blocked(self):
+        """
+        sends an Authorization header containing CR/LF
+        should get a bad request and no outgoing request
+        :return: None
+        """
+        headers = {"HTTP_AUTHORIZATION": "Bearer abc\r\nX-Injected: 1"}
+        with patch("crapi.merchant.views.requests.get") as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **headers,
+                content_type="application/json"
+            )
+            mock_get.assert_not_called()
+        self.assertEqual(res.status_code, 400)
+
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic

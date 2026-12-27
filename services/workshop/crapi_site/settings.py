@@ -61,7 +61,16 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated list of host names this service answers to (Host header
+# validation, protects against DNS rebinding). A wildcard "*" is never accepted.
+# Defaults cover local access, the container health check and the in-cluster
+# service name used by the web proxy.
+_DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop"
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", _DEFAULT_ALLOWED_HOSTS).split(",")
+    if host.strip() and host.strip() != "*"
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
@@ -99,7 +108,13 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Comma separated list of allowed origins; empty means same-origin only.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 
@@ -246,6 +261,9 @@ IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
+# Outbound HTTPS certificate verification. Always on. Set TLS_CA_BUNDLE to the
+# path of a CA bundle (or a self-signed server certificate) to trust a private CA.
+TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(
         get_env_value("IDENTITY_SERVICE")
