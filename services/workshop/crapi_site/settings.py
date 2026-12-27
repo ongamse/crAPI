@@ -246,6 +246,9 @@ IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
 )
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
+# Outbound HTTPS certificate verification. Always on. Set TLS_CA_BUNDLE to the
+# path of a CA bundle (or a self-signed server certificate) to trust a private CA.
+TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(
         get_env_value("IDENTITY_SERVICE")
