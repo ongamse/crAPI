@@ -61,7 +61,18 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit allowlist of host names (comma separated) this service may be served
+# as, taken from the ALLOWED_HOSTS environment variable. No wildcard: requests
+# with any other Host header are rejected (DNS rebinding / host header attacks).
+# Defaults cover loopback and the workshop service name that the web gateway
+# (nginx) sends as the Host header in the docker compose / k8s / helm setups.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],crapi-workshop"
+    ).split(",")
+    if host.strip() and "*" not in host
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
