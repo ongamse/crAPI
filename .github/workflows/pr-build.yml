@@ -172,6 +172,9 @@ jobs:
             echo "$v=$val" >> "${GITHUB_ENV}"
           done
 
+      - name: Generate ephemeral JWKS signing key
+        run: sh deploy/docker/scripts/gen-jwks.sh deploy/docker/keys/jwks.json
+
       - name: Run crAPI using built images
         run: |
              cd deploy/docker
