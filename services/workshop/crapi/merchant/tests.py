@@ -13,7 +13,7 @@
 """
 contains all the test cases related to merchant
 """
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from utils.mock_methods import (
     get_sample_mechanic_data,
     mock_jwt_auth_required,
@@ -137,17 +137,61 @@ class MerchantTestCase(TestCase):
     def test_contact_mechanic(self):
         """
         gives all correct field for contact mechanic
+        mechanic_api points at the host serving the request
         should get a valid response from mechanic_api
         :return: None
         """
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
         )
+        mock_response = Mock(status_code=200, text="<title>Mechanic</title>")
+        mock_response.json.side_effect = ValueError
+        with patch(
+            "crapi.merchant.views.requests.get", return_value=mock_response
+        ) as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
-        self.assertIn("<title>Google</title>", res.json()["response_from_mechanic_api"])
+        self.assertIn(
+            "<title>Mechanic</title>", res.json()["response_from_mechanic_api"]
+        )
+        self.assertEqual(
+            mock_get.call_args[0][0],
+            "http://testserver/workshop/api/mechanic/receive_report",
+        )
+        self.assertFalse(mock_get.call_args[1]["allow_redirects"])
+
+    def test_contact_mechanic_disallowed_destination(self):
+        """
+        mechanic_api pointing at other hosts / schemes must be rejected
+        without any outgoing request being made
+        :return: None
+        """
+        for url in [
+            "https://www.google.com",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://localhost:8000/",
+            "http://testserver@evil.example.com/",
+            "http://evil.example.com:80#@testserver/",
+            "file:///etc/passwd",
+            "gopher://testserver/",
+            "testserver/workshop",
+        ]:
+            self.contact_mechanic_request_body["mechanic_api"] = url
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    **self.user_auth_headers,
+                    content_type="application/json"
+                )
+            self.assertEqual(res.status_code, 400, url)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+            mock_get.assert_not_called()
 
     def test_repeat_missing_request(self):
         """
@@ -156,12 +200,18 @@ class MerchantTestCase(TestCase):
         :return: None
         """
         del self.contact_mechanic_request_body["repeat_request_if_failed"]
-        res = self.client.post(
-            "/workshop/api/merchant/contact_mechanic",
-            self.contact_mechanic_request_body,
-            **self.user_auth_headers,
-            content_type="application/json"
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
         )
+        mock_response = Mock(status_code=200, text="ok")
+        mock_response.json.side_effect = ValueError
+        with patch("crapi.merchant.views.requests.get", return_value=mock_response):
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
         self.assertEqual(res.status_code, 200)
 
     def test_receive_report_and_get_report(self):
