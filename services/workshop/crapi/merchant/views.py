@@ -163,7 +163,7 @@ class ContactMechanicView(APIView):
                     allow_redirects=False,
                     params=request_data,
                     headers={"Authorization": authorization},
-                    verify=False,
+                    verify=settings.OUTBOUND_TLS_VERIFY,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

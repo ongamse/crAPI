@@ -253,6 +253,14 @@ MECHANIC_API_ALLOWED_HOSTS = [
     for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+# Server certificate verification for outbound https calls (identity, api
+# gateway, mechanic api). Defaults to the system trust store; set
+# TLS_CA_BUNDLE (or REQUESTS_CA_BUNDLE) to the path of a CA bundle / PEM
+# certificate to trust internal services that use a private or self-signed CA.
+# Always a CA bundle path or True, never False, so verification stays on.
+OUTBOUND_TLS_VERIFY = (
+    os.environ.get("TLS_CA_BUNDLE") or os.environ.get("REQUESTS_CA_BUNDLE") or True
+)
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(

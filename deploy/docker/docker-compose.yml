@@ -48,6 +48,10 @@ services:
       - TLS_KEYSTORE_PASSWORD=passw0rd
       - TLS_KEY_PASSWORD=passw0rd
       - TLS_KEY_ALIAS=identity
+      # optional truststore for outbound https calls to the api gateway (private / self-signed CA)
+      - TLS_TRUSTSTORE=${TLS_TRUSTSTORE:-}
+      - TLS_TRUSTSTORE_PASSWORD=${TLS_TRUSTSTORE_PASSWORD:-}
+      - TLS_TRUSTSTORE_TYPE=${TLS_TRUSTSTORE_TYPE:-PKCS12}
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -132,6 +136,8 @@ services:
       - TLS_CERTIFICATE=certs/server.crt
       - TLS_KEY=certs/server.key
       - FILES_LIMIT=1000
+      # optional CA bundle (PEM) used to verify outbound https calls (private / self-signed CA)
+      - TLS_CA_BUNDLE=${TLS_CA_BUNDLE:-}
     depends_on:
       postgresdb:
         condition: service_healthy

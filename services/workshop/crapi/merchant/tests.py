@@ -164,6 +164,8 @@ class MerchantTestCase(TestCase):
             "http://testserver/workshop/api/mechanic/receive_report",
         )
         self.assertFalse(mock_get.call_args[1]["allow_redirects"])
+        # server certificate verification must stay enabled
+        self.assertIsNot(mock_get.call_args[1]["verify"], False)
 
     def test_contact_mechanic_disallowed_destination(self):
         """
