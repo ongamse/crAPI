@@ -193,6 +193,55 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
             mock_get.assert_not_called()
 
+    def test_contact_mechanic_forwards_safe_authorization(self):
+        """
+        a well formed Authorization header is forwarded unchanged
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
+        )
+        mock_response = Mock(status_code=200, text="ok")
+        mock_response.json.side_effect = ValueError
+        with patch(
+            "crapi.merchant.views.requests.get", return_value=mock_response
+        ) as mock_get:
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            mock_get.call_args[1]["headers"],
+            {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+        )
+
+    def test_contact_mechanic_header_injection(self):
+        """
+        an Authorization header carrying CR/LF or other control characters
+        must be rejected without any outgoing request being made
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://testserver/workshop/api/mechanic/receive_report"
+        )
+        email = self.user_auth_headers["HTTP_AUTHORIZATION"]
+        for suffix in ["\r\nX-Injected: 1", "\nX-Injected: 1", "\x00", "\x7f", "é"]:
+            with patch("crapi.merchant.views.requests.get") as mock_get:
+                res = self.client.post(
+                    "/workshop/api/merchant/contact_mechanic",
+                    self.contact_mechanic_request_body,
+                    HTTP_AUTHORIZATION=email + suffix,
+                    content_type="application/json"
+                )
+            self.assertEqual(res.status_code, 400, repr(suffix))
+            self.assertEqual(
+                res.json()["message"], messages.INVALID_AUTHORIZATION_HEADER
+            )
+            mock_get.assert_not_called()
+
     def test_repeat_missing_request(self):
         """
         deletes repeat_request_if_failed field from contact_mechanic request body
