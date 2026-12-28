@@ -81,6 +81,10 @@ func (server *Server) Run(addr string) {
 		if !is_key || key == "" {
 			key = "certs/server.key"
 		}
+		// The private key is not baked into the image; it must be mounted at runtime.
+		if _, err := os.Stat(key); err != nil {
+			log.Fatalf("TLS is enabled but the private key %q is not available (%v); mount it via TLS_KEY or set TLS_ENABLED=false", key, err)
+		}
 		log.Println(srv.ListenAndServeTLS(certificate, key))
 	} else {
 		log.Println(srv.ListenAndServe())

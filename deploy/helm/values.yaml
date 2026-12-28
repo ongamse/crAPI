@@ -13,6 +13,10 @@ apiGatewayServiceInstall: true
 #     --set mongodb.config.mongoPassword=... --set workshop.config.secretKey=...
 apiGatewayPassword: ""
 tlsEnabled: false
+# When tlsEnabled is true, the TLS private key is NOT shipped in the images or this chart.
+# Create the secret first, e.g.:
+#   kubectl create secret generic crapi-tls-key --from-file=server.key=/path/to/server.key
+tlsKeySecretName: crapi-tls-key
 jwtExpiration: 604800000
 openAIApiKey: ""
 logLevel: INFO
