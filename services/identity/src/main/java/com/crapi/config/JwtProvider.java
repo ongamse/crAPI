@@ -19,13 +19,10 @@ import com.crapi.repository.UserRepository;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jwt.JWTParser;
-import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
 import io.jsonwebtoken.*;
 import java.io.ByteArrayInputStream;
@@ -34,7 +31,6 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLConnection;
-import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.text.ParseException;
 import java.util.*;
@@ -122,8 +118,32 @@ public class JwtProvider {
    * @return username from JWT Token
    */
   public String getUserNameFromJwtToken(String token) throws ParseException {
-    // Parse without verifying token signature
-    return JWTParser.parse(token).getJWTClaimsSet().getSubject();
+    SignedJWT signedJWT = SignedJWT.parse(token);
+    // Only trust claims after the signature is verified with the server's own key
+    if (!hasValidSignature(signedJWT)) {
+      throw new ParseException("Invalid JWT signature", 0);
+    }
+    return signedJWT.getJWTClaimsSet().getSubject();
+  }
+
+  /**
+   * Verify the token signature with the server's RSA public key only. The algorithm is limited to
+   * RSA signatures and key material from token headers (jku, kid, ...) is never used.
+   */
+  private boolean hasValidSignature(SignedJWT signedJWT) {
+    try {
+      JWSAlgorithm alg = signedJWT.getHeader().getAlgorithm();
+      if (!JWSAlgorithm.RS256.equals(alg)
+          && !JWSAlgorithm.RS384.equals(alg)
+          && !JWSAlgorithm.RS512.equals(alg)) {
+        log.debug("Unsupported JWT algorithm");
+        return false;
+      }
+      return signedJWT.verify(new RSASSAVerifier(this.publicRSAKey));
+    } catch (JOSEException e) {
+      log.error("JWT signature verification failed -> Message: %d", e);
+      return false;
+    }
   }
 
   // Load RSA Public Key for JKU header if present
@@ -170,39 +190,18 @@ public class JwtProvider {
   public boolean validateJwtToken(String authToken) {
     try {
       SignedJWT signedJWT = SignedJWT.parse(authToken);
-      JWSHeader header = signedJWT.getHeader();
-      Algorithm alg = header.getAlgorithm();
-      boolean valid = false;
-      // JWT Algorithm confusion vulnerability
-      log.debug("Algorithm: " + alg.getName());
-      JWSVerifier verifier;
-      if (Objects.equals(alg.getName(), "HS256")) {
-        String secret = getJwtSecret(header);
-        log.debug("JWT Secret: " + secret);
-        verifier = new MACVerifier(secret.getBytes(StandardCharsets.UTF_8));
-      } else {
-        RSAKey verificationKey = getKeyFromJkuHeader(header);
-        if (verificationKey == null) {
-          log.debug("Key from JWKS: " + this.publicRSAKey.toJSONString());
-          verifier = new RSASSAVerifier(this.publicRSAKey);
-        } else {
-          log.debug("Key from JKU: " + verificationKey.toJSONString());
-          verifier = new RSASSAVerifier(verificationKey);
+      boolean valid = hasValidSignature(signedJWT);
+      if (valid) {
+        // Validate claims only after the signature is verified
+        Date expiration = signedJWT.getJWTClaimsSet().getExpirationTime();
+        if (expiration != null && expiration.before(new Date())) {
+          valid = false;
         }
-        valid = signedJWT.verify(verifier);
-        log.debug("JWT valid?: " + valid);
-        return valid;
       }
-
+      log.debug("JWT valid?: " + valid);
+      return valid;
     } catch (ParseException e) {
-      try {
-        PlainJWT jwt = PlainJWT.parse(authToken);
-        return true;
-      } catch (ParseException parseException) {
-        log.error("Could not parse JWT Token -> Message: %d", parseException);
-      }
-    } catch (JOSEException e) {
-      log.error("RSA JWK Extraction failed -> Message: %d", e);
+      log.error("Could not parse JWT Token -> Message: %d", e);
     }
 
     return false;
