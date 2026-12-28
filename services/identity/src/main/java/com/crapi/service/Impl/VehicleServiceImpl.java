@@ -16,6 +16,7 @@ package com.crapi.service.Impl;
 
 import com.crapi.constant.UserMessage;
 import com.crapi.entity.*;
+import com.crapi.enums.ERole;
 import com.crapi.enums.EStatus;
 import com.crapi.exception.CRAPIExceptionHandler;
 import com.crapi.model.CRAPIResponse;
@@ -142,14 +143,25 @@ public class VehicleServiceImpl implements VehicleService {
    */
   @Transactional
   @Override
-  public VehicleLocationResponse getVehicleLocation(UUID carId) {
+  public VehicleLocationResponse getVehicleLocation(UUID carId, HttpServletRequest request) {
     VehicleDetails vehicleDetails = null;
     VehicleLocationResponse vehicleLocationForm = null;
     UserDetails userDetails = null;
     Random random = new Random();
+    User requester = userService.getUserFromToken(request);
     try {
       vehicleDetails = vehicleDetailsRepository.findByUuid(carId);
       if (vehicleDetails != null) {
+        User vehicleOwner = vehicleDetails.getOwner();
+        boolean isAdmin = requester != null && ERole.ROLE_ADMIN.equals(requester.getRole());
+        boolean isOwner =
+            requester != null
+                && vehicleOwner != null
+                && vehicleOwner.getId() != null
+                && vehicleOwner.getId().equals(requester.getId());
+        if (!isAdmin && !isOwner) {
+          return null;
+        }
         // vehicleDetails = vehicleDetailsRepository.findByVehicleLocation_id(carId);
         // vehicleDetails.setVehicleLocation(getVehicleLocationList().get(random.nextInt(getVehicleLocationList().size())));
         if (vehicleDetails.getOwner() != null) {

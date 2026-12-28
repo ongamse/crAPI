@@ -61,11 +61,22 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Explicit allowlist of host names (comma separated) this service may be served
+# as, taken from the ALLOWED_HOSTS environment variable. No wildcard: requests
+# with any other Host header are rejected (DNS rebinding / host header attacks).
+# Defaults cover loopback and the workshop service name that the web gateway
+# (nginx) sends as the Host header in the docker compose / k8s / helm setups.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],crapi-workshop"
+    ).split(",")
+    if host.strip() and "*" not in host
+]
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
-API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
+API_GATEWAY_PASSWORD = get_env_value("API_GATEWAY_PASSWORD")
 
 # Application definition
 
@@ -99,7 +110,15 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Explicit allowlist of exact origins (comma separated) from the environment.
+# Empty by default: no cross-origin access (web app is same-origin via gateway).
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and "*" not in origin
+]
+CORS_ALLOW_CREDENTIALS = False
 
 ROOT_URLCONF = "crapi_site.urls"
 
@@ -244,6 +263,22 @@ IDENTITY_LOGIN = "http://{}/identity/api/auth/login".format(
 )
 IDENTITY_HEALTH = "http://{}/identity/health_check".format(
     get_env_value("IDENTITY_SERVICE")
+)
+
+# Hosts (hostnames, comma separated) that the contact mechanic feature is
+# allowed to call in addition to the host the request was served on.
+MECHANIC_API_ALLOWED_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+# Server certificate verification for outbound https calls (identity, api
+# gateway, mechanic api). Defaults to the system trust store; set
+# TLS_CA_BUNDLE (or REQUESTS_CA_BUNDLE) to the path of a CA bundle / PEM
+# certificate to trust internal services that use a private or self-signed CA.
+# Always a CA bundle path or True, never False, so verification stays on.
+OUTBOUND_TLS_VERIFY = (
+    os.environ.get("TLS_CA_BUNDLE") or os.environ.get("REQUESTS_CA_BUNDLE") or True
 )
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
