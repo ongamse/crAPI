@@ -16,6 +16,20 @@
 # Get script directory
 DIR="$( cd "$( dirname "$0" )" >/dev/null 2>&1 && pwd )"
 
+# Outbound HTTPS calls (identity, API gateway) are verified against the system CA bundle.
+# When TLS is enabled and no TLS_CA_BUNDLE is given, also trust the deployment's own
+# certificate by building a bundle from the system CAs plus that certificate.
+if [ "$TLS_ENABLED" = "true" ] || [ "$TLS_ENABLED" = "1" ]; then
+  if [ "$TLS_CA_BUNDLE" = "" ]; then
+    CA_CERT=${TLS_CERTIFICATE:-$DIR/certs/server.crt}
+    SYSTEM_CA=$(python3 -c 'import certifi; print(certifi.where())' 2>/dev/null)
+    if [ -f "$CA_CERT" ] && [ -f "$SYSTEM_CA" ]; then
+      cat "$SYSTEM_CA" "$CA_CERT" > /tmp/ca-bundle.crt
+      export TLS_CA_BUNDLE=/tmp/ca-bundle.crt
+    fi
+  fi
+fi
+
 # Load the data
 echo "Check Django models"
 python3 manage.py migrate

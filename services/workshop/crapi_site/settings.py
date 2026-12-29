@@ -71,6 +71,10 @@ MECHANIC_API_ALLOWED_HOSTS = [
     if h.strip()
 ]
 
+# TLS verification for outbound requests made with `requests`. Defaults to the
+# system CA bundle; set TLS_CA_BUNDLE to a CA file/dir to trust a private CA.
+TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
