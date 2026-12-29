@@ -61,7 +61,17 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated Host header values this app will serve (guards against DNS
+# rebinding / Host header attacks). Defaults cover direct local access, the
+# in-container health check and the gateway's `crapi-workshop` service name.
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop",
+    ).split(",")
+    if h.strip() and h.strip() != "*"
+]
 
 # Comma separated hostnames that contact_mechanic may call even if they
 # resolve to loopback/private addresses (link-local/metadata is always blocked)
