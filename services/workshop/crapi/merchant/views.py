@@ -16,7 +16,9 @@
 contains all the views related to Merchant
 """
 import logging
+from urllib.parse import urlsplit
 import requests
+from django.core.exceptions import DisallowedHost
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
 from rest_framework.response import Response
@@ -26,6 +28,7 @@ from crapi.mechanic.serializers import (
     ServiceCommentCreateSerializer,
 )
 from utils.jwt import jwt_auth_required
+from utils.helper import is_safe_outbound_url
 from utils import messages
 from rest_framework.pagination import LimitOffsetPagination
 from utils.logging import log_error
@@ -79,9 +82,29 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = request_data["mechanic_api"]
+        # the mechanic api is normally this deployment's own origin, so the
+        # host the client reached us on and operator configured hosts may be
+        # internal; link-local/metadata and other schemes are always rejected
+        allowed_hosts = set(settings.MECHANIC_API_ALLOWED_HOSTS)
+        try:
+            allowed_hosts.add(urlsplit("//" + request.get_host()).hostname)
+        except (ValueError, DisallowedHost):
+            pass
+        if not is_safe_outbound_url(request_url, allowed_hosts):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
@@ -89,6 +112,7 @@ class ContactMechanicView(APIView):
                     params=request_data,
                     headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
                     verify=False,
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

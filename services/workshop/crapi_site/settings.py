@@ -63,6 +63,14 @@ if LOG_LEVEL == "DEBUG":
 
 ALLOWED_HOSTS = ["*"]
 
+# Comma separated hostnames that contact_mechanic may call even if they
+# resolve to loopback/private addresses (link-local/metadata is always blocked)
+MECHANIC_API_ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if h.strip()
+]
+
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
 API_GATEWAY_PASSWORD = "Pa$$4Vendor_1"
