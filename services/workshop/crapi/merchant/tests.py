@@ -27,6 +27,7 @@ import bcrypt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
+from utils.helper import is_safe_header_value
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
 
 
@@ -156,6 +157,17 @@ class MerchantTestCase(TestCase):
             )
             self.assertEqual(res.status_code, 400, blocked_url)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_unsafe_header_values_rejected(self):
+        """
+        values with CR/LF or other control characters must not be forwarded
+        in an outbound http header
+        :return: None
+        """
+        for bad_value in ("Bearer x\r\nX-Injected: 1", "Bearer x\nfoo", "a\x00b", 5):
+            self.assertFalse(is_safe_header_value(bad_value), repr(bad_value))
+        for good_value in (None, "", "Bearer abc.def-ghi"):
+            self.assertTrue(is_safe_header_value(good_value), repr(good_value))
 
     def test_contact_mechanic(self):
         """

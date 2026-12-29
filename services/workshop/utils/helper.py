@@ -9,6 +9,21 @@ def basic_auth(username, password=""):
     return f"Basic {token}"
 
 
+def is_safe_header_value(value):
+    """
+    Check that a request derived value may be forwarded in an HTTP header
+    (header injection guard): None is accepted (header omitted), otherwise
+    the value must be a string without CR/LF or other control characters.
+    :param value: header value to be checked
+    :returns True if the value is safe to use as a header value, False otherwise
+    """
+    if value is None:
+        return True
+    if not isinstance(value, str):
+        return False
+    return all(ord(ch) >= 32 and ord(ch) != 127 for ch in value)
+
+
 def is_safe_outbound_url(url, allowed_hosts=()):
     """
     Check that a user supplied URL is safe to request from the server (SSRF guard).
