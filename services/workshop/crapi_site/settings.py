@@ -61,7 +61,29 @@ DEBUG = os.environ.get("DEBUG", False)
 if LOG_LEVEL == "DEBUG":
     DEBUG = True
 
-ALLOWED_HOSTS = ["*"]
+# Comma separated Host header values this app will serve (guards against DNS
+# rebinding / Host header attacks). Defaults cover direct local access, the
+# in-container health check and the gateway's `crapi-workshop` service name.
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1,[::1],0.0.0.0,crapi-workshop",
+    ).split(",")
+    if h.strip() and h.strip() != "*"
+]
+
+# Comma separated hostnames that contact_mechanic may call even if they
+# resolve to loopback/private addresses (link-local/metadata is always blocked)
+MECHANIC_API_ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("MECHANIC_API_ALLOWED_HOSTS", "").split(",")
+    if h.strip()
+]
+
+# TLS verification for outbound requests made with `requests`. Defaults to the
+# system CA bundle; set TLS_CA_BUNDLE to a CA file/dir to trust a private CA.
+TLS_VERIFY = os.environ.get("TLS_CA_BUNDLE") or True
 
 API_GATEWAY_URL = get_env_value("API_GATEWAY_URL")
 API_GATEWAY_USERNAME = "vendorcrapi"
@@ -99,7 +121,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+# Comma separated list of origins allowed to make cross-origin requests
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:8888,https://localhost:8443,"
+        "http://127.0.0.1:8888,https://127.0.0.1:8443",
+    ).split(",")
+    if o.strip() and o.strip() != "*"
+]
 
 ROOT_URLCONF = "crapi_site.urls"
 

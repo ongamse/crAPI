@@ -27,6 +27,7 @@ import bcrypt
 from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
+from utils.helper import is_safe_header_value
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
 
 
@@ -133,6 +134,40 @@ class MerchantTestCase(TestCase):
             content_type="application/json"
         )
         self.assertNotEqual(res.status_code, 200)
+
+    def test_blocked_mechanic_api_targets(self):
+        """
+        link-local/metadata addresses and non http(s) schemes are rejected
+        should get a bad request response
+        :return: None
+        """
+        for blocked_url in (
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[::ffff:169.254.169.254]/",
+            "http://0.0.0.0/",
+            "file:///etc/passwd",
+            "ftp://example.com/",
+        ):
+            self.contact_mechanic_request_body["mechanic_api"] = blocked_url
+            res = self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 400, blocked_url)
+            self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
+
+    def test_unsafe_header_values_rejected(self):
+        """
+        values with CR/LF or other control characters must not be forwarded
+        in an outbound http header
+        :return: None
+        """
+        for bad_value in ("Bearer x\r\nX-Injected: 1", "Bearer x\nfoo", "a\x00b", 5):
+            self.assertFalse(is_safe_header_value(bad_value), repr(bad_value))
+        for good_value in (None, "", "Bearer abc.def-ghi"):
+            self.assertTrue(is_safe_header_value(good_value), repr(good_value))
 
     def test_contact_mechanic(self):
         """

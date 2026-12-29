@@ -42,8 +42,16 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      if (containsControlChars(sendMail)) {
+        throw new AddressException("Recipient contains illegal control characters");
+      }
+      // Strict parsing rejects malformed addresses; control chars (CR/LF) already rejected above.
+      InternetAddress[] emails = InternetAddress.parse(sendMail, true);
+      for (InternetAddress validated : emails) {
+        validated.validate();
+      }
+      String safeSubject = stripControlChars(subject);
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,17 +77,32 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
-      msg.setSubject(subject);
+      msg.setRecipients(Message.RecipientType.TO, emails);
+      msg.setSubject(safeSubject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
 
-      MimeBodyPart messageBodyPart = new MimeBodyPart();
-      messageBodyPart.setContent(body, "text/html");
-
       Transport.send(msg);
     } catch (Exception e) {
-      e.printStackTrace();
+      log.error("Failed to send mail", e);
     }
+  }
+
+  /** Returns true when the value contains CR, LF or any other ISO control character. */
+  private static boolean containsControlChars(String value) {
+    if (value == null) {
+      return false;
+    }
+    return value.chars().anyMatch(Character::isISOControl);
+  }
+
+  /** Removes CR, LF and other ISO control characters so the value cannot inject mail headers. */
+  private static String stripControlChars(String value) {
+    if (value == null) {
+      return null;
+    }
+    StringBuilder sb = new StringBuilder(value.length());
+    value.chars().filter(c -> !Character.isISOControl(c)).forEach(c -> sb.append((char) c));
+    return sb.toString();
   }
 }
