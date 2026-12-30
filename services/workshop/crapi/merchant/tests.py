@@ -28,6 +28,7 @@ from django.test import TestCase, Client
 from django.utils import timezone
 from utils import messages
 from crapi.user.models import User, Vehicle, VehicleModel, VehicleCompany
+from crapi.merchant.views import is_safe_header_value
 
 
 class MerchantTestCase(TestCase):
@@ -181,6 +182,47 @@ class MerchantTestCase(TestCase):
             self.assertEqual(res.status_code, 400)
             self.assertEqual(res.json()["message"], messages.INVALID_MECHANIC_API)
             mock_get.assert_not_called()
+
+    def test_contact_mechanic_forwards_safe_authorization(self):
+        """
+        a clean Authorization header is forwarded to the mechanic api
+        :return: None
+        """
+        self.contact_mechanic_request_body["mechanic_api"] = (
+            "http://localhost:8000/workshop/api/mechanic/receive_report"
+        )
+        mock_response = Mock(status_code=200, text="ok")
+        mock_response.json.side_effect = ValueError
+        with patch(
+            "crapi.merchant.views.requests.get", return_value=mock_response
+        ) as mock_get:
+            self.client.post(
+                "/workshop/api/merchant/contact_mechanic",
+                self.contact_mechanic_request_body,
+                **self.user_auth_headers,
+                content_type="application/json"
+            )
+        self.assertEqual(
+            mock_get.call_args.kwargs["headers"],
+            {"Authorization": self.user_auth_headers["HTTP_AUTHORIZATION"]},
+        )
+
+    def test_is_safe_header_value(self):
+        """
+        header values with CR/LF or other control characters are rejected
+        :return: None
+        """
+        self.assertTrue(is_safe_header_value(None))
+        self.assertTrue(is_safe_header_value("Bearer abc.def-ghi"))
+        for value in (
+            "Bearer abc\r\nX-Injected: 1",
+            "Bearer abc\nX-Injected: 1",
+            "Bearer abc\rX",
+            "Bearer abc\x00",
+            "Bearer abc\x7f",
+            b"Bearer abc",
+        ):
+            self.assertFalse(is_safe_header_value(value))
 
     def test_repeat_missing_request(self):
         """
