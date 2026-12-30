@@ -254,6 +254,10 @@ MECHANIC_API_ALLOWED_HOSTS = [
     ).split(",")
     if host.strip()
 ]
+# TLS certificate verification for outbound HTTPS requests. Set
+# REQUESTS_CA_BUNDLE to the path of a CA bundle (PEM) to trust a private CA;
+# otherwise the default CA store is used. Verification is never disabled.
+OUTBOUND_TLS_VERIFY = os.environ.get("REQUESTS_CA_BUNDLE") or True
 TLS_ENABLED = os.environ.get("TLS_ENABLED")
 if TLS_ENABLED and (TLS_ENABLED.lower() in ["true", "1", "yes"]):
     IDENTITY_VERIFY = "https://{}/identity/api/auth/verify".format(
