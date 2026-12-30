@@ -5,6 +5,14 @@ kubectl create namespace crapi
 
 kubectl create -n secret generic jwt-key-secret --from-file=../keys
 kubectl apply -n crapi -f ./rbac
+# Generate random credentials (not stored in git). Existing secret is kept.
+if ! kubectl -n crapi get secret crapi-secrets >/dev/null 2>&1; then
+  kubectl create -n crapi secret generic crapi-secrets \
+    --from-literal=DB_PASSWORD="$(openssl rand -hex 24)" \
+    --from-literal=MONGO_DB_PASSWORD="$(openssl rand -hex 24)" \
+    --from-literal=SECRET_KEY="$(openssl rand -hex 32)" \
+    --from-literal=API_GATEWAY_PASSWORD="$(openssl rand -hex 24)"
+fi
 kubectl apply -n crapi -f ./mongodb
 kubectl apply -n crapi -f ./postgres
 kubectl apply -n crapi -f ./mailhog
