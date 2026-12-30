@@ -29,8 +29,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Generate random test credentials
+        run: |
+          for name in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD; do
+            echo "${name}=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+
       - name: Env seen prerun
-        run: env
+        run: echo "env dump skipped to avoid logging credentials"
 
       - name: Get branch name
         id: branch-name
@@ -157,7 +163,7 @@ jobs:
         run: docker images
 
       - name: Env seen
-        run: env
+        run: env | grep -v -E "PASSWORD|SECRET_KEY"
 
       - name: Cleanup docker before running
         if: always()
@@ -215,6 +221,12 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+
+      - name: Generate random test credentials
+        run: |
+          for name in DB_PASSWORD MONGO_DB_PASSWORD SECRET_KEY API_GATEWAY_PASSWORD; do
+            echo "${name}=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
 
       - name: Start the database
         run: docker compose -f services/docker-database.yml up -d

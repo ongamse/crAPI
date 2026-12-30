@@ -69,7 +69,13 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      // Reject header injection (CR/LF and other control characters) in recipients and subject
+      for (InternetAddress emailAddress : emails) {
+        rejectControlCharacters(emailAddress.getAddress(), "recipient");
+        rejectControlCharacters(emailAddress.getPersonal(), "recipient");
+      }
+      rejectControlCharacters(subject, "subject");
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
@@ -80,6 +86,17 @@ public class SMTPMailServer {
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
+    }
+  }
+
+  private static void rejectControlCharacters(String value, String field) {
+    if (value == null) {
+      return;
+    }
+    for (int i = 0; i < value.length(); i++) {
+      if (Character.isISOControl(value.charAt(i))) {
+        throw new IllegalArgumentException("Illegal control character in mail " + field);
+      }
     }
   }
 }

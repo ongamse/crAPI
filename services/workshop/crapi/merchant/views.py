@@ -15,7 +15,10 @@
 """
 contains all the views related to Merchant
 """
+import ipaddress
 import logging
+import socket
+from urllib.parse import urlparse
 import requests
 from requests.exceptions import MissingSchema, InvalidURL
 from rest_framework import status
@@ -35,6 +38,59 @@ from .serializers import ContactMechanicSerializer, UserServiceRequestSerializer
 
 
 logger = logging.getLogger()
+
+
+def is_allowed_mechanic_api(url):
+    """
+    checks that the mechanic api url is http(s), points to an allowlisted
+    host and does not resolve to a link-local / metadata address
+    :param url: url supplied by the user
+    :returns True if the url may be requested, False otherwise
+    """
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        parsed.port  # pylint: disable=pointless-statement
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return False
+    if parsed.username or parsed.password:
+        return False
+    if hostname.lower() not in settings.MECHANIC_API_ALLOWED_HOSTS:
+        return False
+    try:
+        addresses = {
+            info[4][0]
+            for info in socket.getaddrinfo(hostname, parsed.port or 80)
+        }
+    except (socket.gaierror, UnicodeError):
+        # unresolvable host: let the request fail with a connection error
+        return True
+    for address in addresses:
+        ip = ipaddress.ip_address(address.split("%")[0])
+        if (
+            ip.is_link_local
+            or ip.is_multicast
+            or ip.is_unspecified
+            or ip.is_reserved
+        ):
+            return False
+    return True
+
+
+def is_safe_header_value(value):
+    """
+    checks that a value is safe to forward as an outbound http header value,
+    i.e. it is a string without CR, LF or any other control characters
+    :param value: header value taken from the incoming request
+    :returns True if the value may be forwarded, False otherwise
+    """
+    if value is None:
+        return True
+    if not isinstance(value, str):
+        return False
+    return all(ord(char) >= 32 and ord(char) != 127 for char in value)
 
 
 class ContactMechanicView(APIView):
@@ -79,16 +135,42 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        request_url = request_data["mechanic_api"]
+        if not is_allowed_mechanic_api(request_url):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_MECHANIC_API,
+            )
+            return Response(
+                {"message": messages.INVALID_MECHANIC_API},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        authorization = request.META.get("HTTP_AUTHORIZATION")
+        if not is_safe_header_value(authorization):
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
-            request_url = request_data["mechanic_api"]
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
             try:
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
-                    verify=False,
+                    headers={"Authorization": authorization},
+                    verify=settings.OUTBOUND_TLS_VERIFY,
+                    allow_redirects=False,
                 )
                 if mechanic_response.status_code == status.HTTP_200_OK:
                     logger.info(f"Got a valid response at repeat count: {repeat_count}")

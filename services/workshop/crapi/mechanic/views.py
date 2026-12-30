@@ -22,7 +22,6 @@ from urllib.parse import unquote
 from django.template.loader import get_template
 from xhtml2pdf import pisa
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.response import Response
@@ -51,7 +50,6 @@ class SignUpView(APIView):
     Used to add a new mechanic
     """
 
-    @csrf_exempt
     def post(self, request):
         """
         creates a new Mechanic in the db
@@ -393,7 +391,26 @@ class DownloadReportView(APIView):
             )
 
         filename_from_user = unquote(filename_from_user)
-        full_path = os.path.abspath(os.path.join(settings.BASE_DIR, "reports",  filename_from_user))
+        # Reject anything that is not a plain file name (decoded separators,
+        # NUL bytes, dot segments) before building the path.
+        if (
+            not filename_from_user
+            or filename_from_user in (".", "..")
+            or "\x00" in filename_from_user
+            or "/" in filename_from_user
+            or "\\" in filename_from_user
+            or os.path.basename(filename_from_user) != filename_from_user
+        ):
+            return Response(
+                {"message": "Invalid input."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        full_path = safe_report_path(filename_from_user)
+        if full_path is None:
+            return Response(
+                {"message": "Invalid input."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         if os.path.exists(full_path) and os.path.isfile(full_path):
             return FileResponse(open(full_path, 'rb'))
         elif not os.path.exists(full_path):
@@ -415,13 +432,33 @@ def validate_filename(input: str) -> bool:
     return bool(url_encoded_pattern.fullmatch(input))
 
 
+def safe_report_path(filename: str):
+    """
+    Resolves filename inside the reports directory. Returns the canonical
+    path, or None if it would escape the reports directory.
+    """
+    reports_dir = os.path.realpath(os.path.join(settings.BASE_DIR, "reports"))
+    candidate = os.path.realpath(os.path.join(reports_dir, filename))
+    if os.path.commonpath([reports_dir, candidate]) != reports_dir:
+        return None
+    if candidate == reports_dir:
+        return None
+    return candidate
+
+
 def service_report_pdf(response_data, report_id):
     """
     Generates service report's PDF file from a template and saves it to the disk.
     """
     reports_dir = os.path.join(settings.BASE_DIR, 'reports')
     os.makedirs(reports_dir, exist_ok=True)
-    report_filepath = os.path.join(reports_dir, f"report_{report_id}")
+    try:
+        safe_id = int(str(report_id), 10)
+    except ValueError:
+        raise ValueError("Invalid report id")
+    report_filepath = safe_report_path(f"report_{safe_id}")
+    if report_filepath is None:
+        raise ValueError("Invalid report path")
 
     template = get_template('service_report.html')
     html_string = template.render({'service': response_data})

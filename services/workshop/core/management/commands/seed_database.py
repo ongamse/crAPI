@@ -63,14 +63,14 @@ def create_mechanics():
             "name": "Jhon",
             "email": "jhon@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": "Admin1@#",  # public demo mechanic account of this lab app
             "mechanic_code": "TRAC_JHN",
         },
         {
             "name": "James",
             "email": "james@example.com",
             "number": "",
-            "password": "Admin1@#",
+            "password": "Admin1@#",  # public demo mechanic account of this lab app
             "mechanic_code": "TRAC_JME",
         },
     ]
@@ -217,7 +217,7 @@ def ping_identity_server():
         headers = {
             "Accept": "*/*",
         }
-        request = requests.get(identity_health_url, headers, verify=False)
+        request = requests.get(identity_health_url, headers, verify=settings.OUTBOUND_TLS_VERIFY)
         if request.status_code == 200:
             return True
         else:
