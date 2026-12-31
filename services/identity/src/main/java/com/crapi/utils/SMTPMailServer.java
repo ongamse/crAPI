@@ -42,8 +42,13 @@ public class SMTPMailServer {
     Session session = mailhogConfiguration.sendmail();
     boolean useMailHog = false;
     try {
+      rejectHeaderInjection(sendMail, "recipient");
+      rejectHeaderInjection(subject, "subject");
       log.info("sendMail  mhogDomain: {}, emails: {}", mhogDomain, sendMail);
-      InternetAddress[] emails = InternetAddress.parse(sendMail);
+      InternetAddress[] emails = InternetAddress.parse(sendMail, true);
+      for (InternetAddress address : emails) {
+        address.validate();
+      }
       if (mhogDomain != null && !mhogDomain.isEmpty()) {
         if (mailConfiguration.getHost().trim().endsWith(mhogDomain)) {
           log.info(
@@ -69,7 +74,7 @@ public class SMTPMailServer {
 
       msg.setFrom(new InternetAddress(mailhogConfiguration.getFrom(), false));
 
-      msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(sendMail));
+      msg.setRecipients(Message.RecipientType.TO, emails);
       msg.setSubject(subject);
       msg.setContent(body, "text/html");
       msg.setSentDate(new Date());
@@ -80,6 +85,13 @@ public class SMTPMailServer {
       Transport.send(msg);
     } catch (Exception e) {
       e.printStackTrace();
+    }
+  }
+
+  /** Reject CR/LF in values placed into mail headers (recipient, subject) to prevent injection. */
+  private static void rejectHeaderInjection(String value, String field) throws AddressException {
+    if (value == null || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) {
+      throw new AddressException("Invalid " + field + " for mail header");
     }
   }
 }
