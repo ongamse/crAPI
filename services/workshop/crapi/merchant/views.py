@@ -70,6 +70,22 @@ def get_validated_mechanic_api_url(url):
     return f"{parsed.scheme.lower()}://{netloc}{MECHANIC_API_ALLOWED_PATH}"
 
 
+def get_safe_header_value(value):
+    """
+    validates a request derived value before it is used as an outgoing http
+    header value, rejecting CR/LF and any other control characters
+    :param value: header value taken from the incoming request
+    :returns the value if safe (None is passed through), else raises ValueError
+    """
+    if value is None:
+        return None
+    if not isinstance(value, str) or any(
+        ord(ch) < 32 or ord(ch) == 127 or ord(ch) > 255 for ch in value
+    ):
+        raise ValueError("invalid characters in header value")
+    return value
+
+
 class ContactMechanicView(APIView):
     """
     View for contact mechanic feature
@@ -125,6 +141,22 @@ class ContactMechanicView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        try:
+            authorization_header = get_safe_header_value(
+                request.META.get("HTTP_AUTHORIZATION")
+            )
+        except ValueError:
+            log_error(
+                request.path,
+                request.data,
+                status.HTTP_400_BAD_REQUEST,
+                messages.INVALID_AUTHORIZATION_HEADER,
+            )
+            return Response(
+                {"message": messages.INVALID_AUTHORIZATION_HEADER},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         repeat_count = 0
         while True:
             logger.info(f"Repeat count: {repeat_count}, mechanic_api: {request_url}")
@@ -132,7 +164,7 @@ class ContactMechanicView(APIView):
                 mechanic_response = requests.get(
                     request_url,
                     params=request_data,
-                    headers={"Authorization": request.META.get("HTTP_AUTHORIZATION")},
+                    headers={"Authorization": authorization_header},
                     verify=False,
                     allow_redirects=False,
                 )
