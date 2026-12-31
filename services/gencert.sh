@@ -7,3 +7,6 @@ cp -v certs/* web/certs
 cp -v certs/* community/certs
 cd ./identity/src/main/resources/certs/
 ./keystore.sh
+cd ../../../../../
+cp -v certs/server.key gateway-service/server.key
+cp -v certs/server.crt gateway-service/server.crt
